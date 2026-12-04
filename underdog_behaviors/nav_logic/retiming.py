@@ -30,6 +30,9 @@ def spline_to_polar(spline_points: list[Point2dMap]) -> list[Point2dPolar]:
         theta = np.arctan2(dy, dx)
         polar_points.append((total_length, theta))
         prev_point = point
+    # set the theta of the first point to be the same as the second point, since we don't know the orientation at the start
+    if len(polar_points) > 1:
+        polar_points[0] = (polar_points[0][0], polar_points[1][1])
     return polar_points
 
 def retime_spline(polar_points: list[Point2dPolar], max_linear_vel: float, max_angular_vel: float, max_acceleration: float) -> ta.interpolator.AbstractGeometricPath:
