@@ -5,7 +5,7 @@ exceeding the robot's maximum linear and angular
 velocities.
 """
 
-from .types import Point2dMap, Point2dPolar, CmdVel, TrajectoryPoint
+from .types import Point2dMap, Point2dPolar
 
 import numpy as np
 import toppra as ta

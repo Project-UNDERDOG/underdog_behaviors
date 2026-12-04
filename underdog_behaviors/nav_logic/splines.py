@@ -2,7 +2,7 @@
 Code for turning a path into a smooth trajectory using splines.
 """
 
-from .types import Point2dMap, CellPos, CmdVel, TrajectoryPoint
+from .types import Point2dMap
 from rdp import rdp
 import numpy as np
 

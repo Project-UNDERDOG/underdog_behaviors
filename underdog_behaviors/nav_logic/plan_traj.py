@@ -1,13 +1,66 @@
+from dataclasses import dataclass
 from nav_msgs.msg import OccupancyGrid
 from toppra.interpolator import AbstractGeometricPath
 
-from .types import Point2dMap, CmdVel
+from .types import Point2dMap, Point2dPolar, CmdVel
 from .a_star import a_star_search
 from .splines import simplify_path, generate_catmull_rom_spline
 from .retiming import spline_to_polar, retime_spline
 from ..occupancy_field import OccupancyField
 
-def plan_trajectory(current_pos: Point2dMap, current_vel: CmdVel, target_pos: Point2dMap, map: OccupancyGrid, params: dict) -> tuple[AbstractGeometricPath, dict]:
+@dataclass
+class Trajectory:
+    traj_toppra: AbstractGeometricPath # toppra trajectory, with time scaling
+    spline_points: list[Point2dMap] # trajectory in cartesian coordinates, unscaled
+    polar_points: list[Point2dPolar] # trajectory in polar coordinates, unscaled
+    theta_initial: float # initial orientation of the robot, in radians
+
+    def closest_point_to(self, point: Point2dMap) -> tuple[Point2dMap, float]:
+        """
+        given a point in map space, find the closest point on the trajectory and the distance to it.
+        """
+        min_dist = float('inf')
+        closest_point = None
+        for p in self.spline_points:
+            dist = ((p[0] - point[0])**2 + (p[1] - point[1])**2)**0.5
+            if dist < min_dist:
+                min_dist = dist
+                closest_point = p
+        if closest_point is None:
+            raise ValueError("Trajectory has no points.")
+        return closest_point, min_dist
+
+    def expected_time_at_point(self, point: Point2dMap) -> float:
+        """
+        given a point in the trajectory (in map space), find the expected time at which the robot will reach that point.
+        """
+        closest_point, _ = self.closest_point_to(point)
+        # get that point in polar
+        closest_point_index = self.spline_points.index(closest_point)
+        closest_point_polar = self.polar_points[closest_point_index]
+
+        # find that point in the toppra trajectory
+        # binary search for the closest point in the toppra trajectory
+        t = 0.0
+        t_min = 0.0
+        t_max = self.traj_toppra.duration
+        best_dist = float('inf')
+        best_t = 0.0
+        while t_max - t_min > 1e-3:
+            t = (t_min + t_max) / 2
+            pos = self.traj_toppra(t)
+            dist = ((pos[0] - closest_point_polar[0])**2 + (pos[1] - closest_point_polar[1])**2)**0.5
+            if dist < best_dist:
+                best_dist = dist
+                best_t = t
+            if pos[0] < closest_point_polar[0]:
+                t_min = t
+            else:
+                t_max = t
+        return best_t
+        
+
+def plan_trajectory(current_pos: Point2dMap, current_vel: CmdVel, target_pos: Point2dMap, map: OccupancyGrid, params: dict) -> tuple[Trajectory, dict]:
     """
     plan a trajectory from the current point to the target point, given the map.
     returns a list of poses that represent the trajectory.
@@ -49,11 +102,17 @@ def plan_trajectory(current_pos: Point2dMap, current_vel: CmdVel, target_pos: Po
     else:
         spline_points = path
     polar_points = spline_to_polar(spline_points)
-    traj = retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_acceleration'])
+    traj_toppra = retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_acceleration'])
     debug = {
         'path': path,
         'simplified_path': simplified_path if len(path) >= 4 else None,
         'spline_points': spline_points,
         'polar_points': polar_points,
     }
+    traj = Trajectory(
+        traj_toppra=traj_toppra,
+        spline_points=spline_points,
+        polar_points=polar_points,
+        theta_initial=polar_points[0][1]
+    )
     return traj, debug
