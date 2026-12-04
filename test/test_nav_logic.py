@@ -149,7 +149,7 @@ def test_spline_to_polar(map: OccupancyGrid, plt):
     }
     path = a_star.a_star_search(start, goal, map, ofield, params)
     simplified_path = splines.simplify_path(path, epsilon=0.05)
-    spline_points = splines.generate_catmull_rom_spline(simplified_path, num_points=10)
+    spline_points = splines.generate_catmull_rom_spline(simplified_path, num_points=50)
     polar_points = retiming.spline_to_polar(spline_points)
 
     # iteratively follow the polar path and compute the x,y it would make
@@ -172,7 +172,7 @@ def test_spline_to_polar(map: OccupancyGrid, plt):
     plt.saveas = "test_spline_to_polar.png"
     plt.figure()
     fig, axd = plt.subplot_mosaic([['r'], ['theta'], ['map'], ['map'], ['map']], figsize=(8, 12))
-    s_vals = [p[0] for p in polar_points]
+    s_vals = np.linspace(0, 1, len(polar_points))
     r_vals = [p[0] for p in polar_points]
     theta_vals = [p[1] for p in polar_points]
     theta_vals = np.unwrap(theta_vals)
@@ -183,7 +183,7 @@ def test_spline_to_polar(map: OccupancyGrid, plt):
     axd['r'].plot(s_vals, r_vals, 'r-', label='r (path length)')
     axd['r'].set_ylabel('r (m)')
     axd['theta'].plot(s_vals, theta_vals, 'b-', label='theta (relative angle)')
-    axd['theta'].set_xlabel('s (normalized path length)')
+    axd['theta'].set_xlabel('s (normalized path progress)')
     axd['theta'].set_ylabel('theta (rad)')
     axd['theta'].scatter(np.array(s_vals)[discontinuities], np.array(theta_vals)[discontinuities], c='r', marker='x', label='Discontinuity')
 
@@ -193,7 +193,12 @@ def test_spline_to_polar(map: OccupancyGrid, plt):
     axd['map'].plot(x_vals_plot, y_vals_plot, 'r-', label='Reconstructed Path from Polar')
     axd['map'].scatter([(start[0] - map.info.origin.position.x) / map.info.resolution], [(start[1] - map.info.origin.position.y) / map.info.resolution], c='g', marker='o', label='Start')
     axd['map'].scatter([(goal[0] - map.info.origin.position.x) / map.info.resolution], [(goal[1] - map.info.origin.position.y) / map.info.resolution], c='b', marker='x', label='Goal')
-    axd['map'].scatter(np.array(x_vals_plot)[discontinuities], np.array(y_vals_plot)[discontinuities], c='r', marker='x', label='Discontinuity')
+    if len(discontinuities) > 0:
+        axd['map'].scatter(np.array(x_vals_plot)[discontinuities], np.array(y_vals_plot)[discontinuities], c='r', marker='x', label='Discontinuity')
+    # plot the original spline points on the map
+    spline_x = [(x - map.info.origin.position.x) / map.info.resolution for x, y in spline_points]
+    spline_y = [(y - map.info.origin.position.y) / map.info.resolution for x, y in spline_points]
+    axd['map'].plot(spline_x, spline_y, 'g--', label='Original Spline Points')
     # scatter the simplified path points on the map
     simplified_path_x = [(x - map.info.origin.position.x) / map.info.resolution for x, y in simplified_path]
     simplified_path_y = [(y - map.info.origin.position.y) / map.info.resolution for x, y in simplified_path]
@@ -212,6 +217,7 @@ def test_spline_to_polar(map: OccupancyGrid, plt):
         x_original, y_original = spline_points[i]
         assert np.isclose(x_reconstructed, x_original, atol=1e-2), f"Reconstructed x mismatch at index {i} - {x_reconstructed} vs {x_original}"
         assert np.isclose(y_reconstructed, y_original, atol=1e-2), f"Reconstructed y mismatch at index {i} - {y_reconstructed} vs {y_original}"
+    assert len(discontinuities) <= 1, f"More than 1 discontinuity in theta: {len(discontinuities)}" # we expect a discontinuity in theta at the start point
 
 def test_retime_spline(map: OccupancyGrid, plt):
     """
@@ -233,26 +239,62 @@ def test_retime_spline(map: OccupancyGrid, plt):
     spline_points = splines.generate_catmull_rom_spline(simplified_path, num_points=10)
     polar_points = retiming.spline_to_polar(spline_points)
     traj = retiming.retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_acceleration'])
-
+    
     # plot the retimed trajectory on the map
     plt.imshow(np.array(map.data).reshape((map.info.height, map.info.width)), cmap='Greys', origin='lower')
     spline_x = [(x - map.info.origin.position.x) / map.info.resolution for x, y in spline_points]
     spline_y = [(y - map.info.origin.position.y) / map.info.resolution for x, y in spline_points]
     plt.plot(spline_x, spline_y, 'r-', label='Smoothed Spline')
     # plot the position, velocity, and acceleration profiles
-    ts_sample = np.linspace(0, traj.duration, 100)
+    ts_sample = np.linspace(0, traj.duration, int(traj.duration * 50))  # sample at 50 Hz, including both endpoints
     qs_sample = traj(ts_sample)
     qds_sample = traj(ts_sample, 1)
     qdds_sample = traj(ts_sample, 2)
-    fig, axs = plt.subplots(3, 1, sharex=True)
+    fig, axs = plt.subplot_mosaic([['pos', 'map'], ['vel', 'map'], ['acc', 'map']], figsize=(10, 8))
     for i in range(traj.dof):
         # plot the i-th joint trajectory
-        axs[0].plot(ts_sample, qs_sample[:, i], c="C{:d}".format(i))
-        axs[1].plot(ts_sample, qds_sample[:, i], c="C{:d}".format(i))
-        axs[2].plot(ts_sample, qdds_sample[:, i], c="C{:d}".format(i))
-    axs[2].set_xlabel("Time (s)")
-    axs[0].set_ylabel("Position (rad)")
-    axs[1].set_ylabel("Velocity (rad/s)")
-    axs[2].set_ylabel("Acceleration (rad/s2)")
+        axs['pos'].plot(ts_sample, qs_sample[:, i], c="C{:d}".format(i))
+        axs['vel'].plot(ts_sample, qds_sample[:, i], c="C{:d}".format(i))
+        axs['acc'].plot(ts_sample, qdds_sample[:, i], c="C{:d}".format(i))
+    axs['acc'].set_xlabel("Time (s)")
+    axs['pos'].set_ylabel("Position (rad)")
+    axs['vel'].set_ylabel("Velocity (rad/s)")
+    axs['acc'].set_ylabel("Acceleration (rad/s2)")
+
+    # reconstruct the x,y positions from the retimed trajectory and check that they are close to the original spline points
+    x_reconstructed = []
+    y_reconstructed = []
+    current_theta = 0.0
+    for i in range(len(ts_sample)):
+        linear_vel, angular_vel = qds_sample[i]
+        if i == 0:
+            x_prev, y_prev = spline_points[0]
+        else:
+            x_prev, y_prev = x_reconstructed[-1], y_reconstructed[-1]
+        dt = ts_sample[i] - ts_sample[i-1] if i > 0 else 0.0
+        current_theta += angular_vel * dt
+        x_curr = x_prev + linear_vel * np.cos(current_theta) * dt
+        y_curr = y_prev + linear_vel * np.sin(current_theta) * dt
+        x_reconstructed.append(x_curr)
+        y_reconstructed.append(y_curr)
+
+    # plot the reconstructed path on the map
+    axs['map'].imshow(np.array(map.data).reshape((map.info.height, map.info.width)), cmap='Greys', origin='lower')
+    axs['map'].plot(spline_x, spline_y, 'g--', label='Original Spline')
+    axs['map'].plot([(x - map.info.origin.position.x) / map.info.resolution for x in x_reconstructed], [(y - map.info.origin.position.y) / map.info.resolution for y in y_reconstructed], 'r-', label='Reconstructed Path')
+    axs['map'].legend()
+    
     plt.tight_layout()
-    plt.saveas = "test_retime_xva.png"
+    plt.saveas = "test_retime_spline.png"
+
+    assert traj.duration > 0, "Trajectory duration is non-positive"
+
+    # check that the reconstructed path is close to the original spline points
+    spline_array = np.asarray(spline_points)
+    reconstructed_array = np.column_stack((x_reconstructed, y_reconstructed))
+    # compensate for different sampling rates
+    distances = np.linalg.norm(
+        reconstructed_array[:, np.newaxis, :] - spline_array[np.newaxis, :, :],
+        axis=2,
+    )
+    assert np.max(np.min(distances, axis=1)) <= 0.05, "Reconstructed path deviates from the original spline"

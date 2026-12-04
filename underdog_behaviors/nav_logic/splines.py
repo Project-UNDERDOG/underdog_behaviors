@@ -64,7 +64,8 @@ def generate_catmull_rom_spline(path: list[Point2dMap], num_points: int) -> list
         p2 = path_np[i + 1]
         p3 = path_np[i + 2]
 
-        for t in np.linspace(0, 1, num_points):
+        # don't include the last point of the last segment to avoid duplicates
+        for t in np.linspace(0, 1, num_points, endpoint=False):
             # Catmull-Rom spline formula
             point = 0.5 * ((2 * p1) +
                            (-p0 + p2) * t +

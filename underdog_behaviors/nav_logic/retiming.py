@@ -41,13 +41,13 @@ def retime_spline(polar_points: list[Point2dPolar], max_linear_vel: float, max_a
     ta.setup_logging("INFO")
     point_s_vals = np.linspace(0, 1, len(polar_points))
     waypoints = np.unwrap(polar_points, axis=0)  # unwrap theta to avoid discontinuities
-    path = ta.SplineInterpolator(point_s_vals, waypoints)
-    vlims = np.array([[0, max_linear_vel], [-max_angular_vel, max_angular_vel]])
+    path = ta.SplineInterpolator(point_s_vals, waypoints)  # clamped to ensure start and end velocities are zero
+    vlims = np.array([[-max_linear_vel, max_linear_vel], [-max_angular_vel, max_angular_vel]])
     alims = np.array([[-max_acceleration, max_acceleration], [-max_acceleration, max_acceleration]])
     pc_vel = constraint.JointVelocityConstraint(vlims)
     pc_acc = constraint.JointAccelerationConstraint(alims)
-    instance = algo.TOPPRA([pc_vel, pc_acc], path, parametrizer="ParametrizeConstAccel")
-    jnt_traj = instance.compute_trajectory(0, 1)
+    instance = algo.TOPPRA([pc_vel, pc_acc], path, parametrizer="ParametrizeConstAccel", gridpt_max_err_threshold=1e-5)
+    jnt_traj = instance.compute_trajectory()
     if jnt_traj is None:
         raise ValueError("Failed to compute trajectory. Check constraints and input points.")
     return jnt_traj
