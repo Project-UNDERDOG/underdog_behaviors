@@ -1,18 +1,16 @@
 """ Contains the mapper node. """
 
-import yaml
 from typing import NamedTuple
-import math
+import yaml
 import rclpy
-import numpy as np
 from rclpy.node import Node
+from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from sensor_msgs.msg import PointCloud2
 from sensor_msgs_py import point_cloud2
 from ament_index_python.packages import get_package_share_directory
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
 from tf2_sensor_msgs.tf2_sensor_msgs import do_transform_cloud
-from rclpy.qos import QoSProfile, DurabilityPolicy, ReliabilityPolicy
 from nav_msgs.msg import OccupancyGrid
 from .mapper_helper import MapperHelper
 
@@ -23,8 +21,8 @@ class Vector2(NamedTuple):
     y: float
 class Index2(NamedTuple):
     """ A 2D array index. """
-    x: int
-    y: int
+    i: int
+    j: int
 
 class Mapper(Node):
     """
@@ -68,7 +66,7 @@ class Mapper(Node):
         self.map_publisher = self.create_publisher(OccupancyGrid, "map", map_qos)
 
         # Initialize the timer.
-        self.timer = self.create_timer(0.1, self.run_loop)
+        self.timer = self.create_timer(0.5, self.run_loop)
 
     def read_point_cloud(self, msg):
         """
@@ -85,7 +83,7 @@ class Mapper(Node):
         )
 
         # Calculate the position of the camera in the map frame.
-        self.helper.camera_pos = self.camera_to_map_transform.transform.translation
+        self.helper.camera_pos = self.helper.camera_to_map_transform.transform.translation
 
     def run_loop(self):
         """
@@ -99,7 +97,7 @@ class Mapper(Node):
         # Transform the unprocessed point cloud to the map frame.
         transformed_cloud = do_transform_cloud(
             self.unprocessed_point_cloud,
-            self.camera_to_map_transform
+            self.helper.camera_to_map_transform
         )
         self.unprocessed_point_cloud = None
 
@@ -119,13 +117,13 @@ class Mapper(Node):
         map_msg.header.stamp = self.get_clock().now().to_msg()
         map_msg.header.frame_id = 'map'
         map_msg.info.resolution = self.helper.map_scale
-        width, height = self.helper.map_grid.shape
+        height, width = self.helper.map_grid.shape
         map_msg.info.width = width
         map_msg.info.height = height
-        map_msg.info.origin.position.x = -self.helper.map_center.x
-        map_msg.info.origin.position.y = -self.helper.map_center.x
+        map_msg.info.origin.position.x = -self.helper.map_center.j * self.helper.map_scale
+        map_msg.info.origin.position.y = -self.helper.map_center.i * self.helper.map_scale
         map_msg.info.origin.orientation.w = 1.0
-        map_msg.data = self.helper.map_grid.flatten().tolist()
+        map_msg.data = self.helper.map_grid.astype(int).flatten().tolist()
         self.map_publisher.publish(map_msg)
 
 def main():
@@ -133,8 +131,8 @@ def main():
     Run the mapper node.
     """
     share_dir = get_package_share_directory('underdog_behaviors')
-    gait_path = share_dir + '/config/map_config.yaml'
-    with open(gait_path, "r", encoding="utf-8") as file:
+    config_path = share_dir + '/config/map_config.yaml'
+    with open(config_path, "r", encoding="utf-8") as file:
         map_params = yaml.safe_load(file)
 
     rclpy.init()

@@ -11,8 +11,8 @@ class Vector2(NamedTuple):
     y: float
 class Index2(NamedTuple):
     """ A 2D array index. """
-    x: int
-    y: int
+    i: int
+    j: int
 
 class MapperHelper():
     """
@@ -53,7 +53,7 @@ class MapperHelper():
         # Find out which points the robot might collide with.
         points_at_robot_level = []
         for point in points:
-            if self.floor_level <= point <= self.head_level:
+            if self.floor_level <= point.z <= self.head_level:
                 points_at_robot_level.append(point)
 
         # Expand the map to fit the camera and all the points.
@@ -66,7 +66,7 @@ class MapperHelper():
         # Fill in grid cells with points in them.
         for point in points_at_robot_level:
             index = self.project_to_grid(point)
-            self.map_grid[index.x, index.y] = 100
+            self.map_grid[index.i, index.j] = 100
 
     def project_to_grid(self, point):
         """
@@ -78,9 +78,9 @@ class MapperHelper():
         Returns:
             A Index2 representing which cell on the grid the point projects to.
         """
-        x = (point.x // self.map_scale) + self.map_center.x
-        y = (point.y // self.map_scale) + self.map_center.y
-        return Index2(x, y)
+        j = (point.x // self.map_scale) + self.map_center.j
+        i = (point.y // self.map_scale) + self.map_center.i
+        return Index2(int(i), int(j))
 
     def expand_map(self, points):
         """
@@ -91,18 +91,12 @@ class MapperHelper():
         """
         # Find the bounds of the grid.
         map_shape = self.map_grid.shape
-        map_min = Index2(
-            -self.map_center.x,
-            -self.map_center.y
-        )
-        map_max = Index2(
-            map_shape[0] - self.map_center.x,
-            map_shape[1] - self.map_center.y
-        )
-
+        
         # Find out how much to pad to the map.
-        pad_plus = Index2(0, 0)
-        pad_minus = Index2(0, 0)
+        pad_plus_j = 0
+        pad_plus_i = 0
+        pad_minus_j = 0
+        pad_minus_i = 0
 
         # For each point and the camera position:
         for point in points + [self.camera_pos]:
@@ -111,20 +105,28 @@ class MapperHelper():
 
             # If it's outside of the map, remember by how much
             # if there hasn't been a point that far out yet.
-            if map_index.x > map_max.x:
-                pad_plus.x = max(map_index.x - map_max.x, pad_plus.x)
-            if map_index.y > map_max.y:
-                pad_plus.y = max(map_index.y - map_max.y, pad_plus.y)
-            if map_index.x < map_min.x:
-                pad_minus.x = max(map_min.x - map_index.x, pad_minus.x)
-            if map_index.y < map_min.y:
-                pad_minus.y = max(map_min.y - map_index.y, pad_minus.y)
+            if map_index.j >= map_shape[1]:
+                pad_plus_j = max(map_index.j - map_shape[1] + 1, pad_plus_j)
+            if map_index.i >= map_shape[0]:
+                pad_plus_i = max(map_index.i - map_shape[0] + 1, pad_plus_i)
+            if map_index.j < 0:
+                pad_minus_j = max(-map_index.j, pad_minus_j)
+            if map_index.i < 0:
+                pad_minus_i = max(-map_index.i, pad_minus_i)
 
         # Pad the map accordingly.
         self.map_grid = np.pad(
             self.map_grid,
-            pad_width=((pad_plus.x, pad_minus.x), (pad_plus.y, pad_minus.y)),
+            pad_width=(
+                (int(pad_minus_i), int(pad_plus_i)),
+                (int(pad_minus_j), int(pad_plus_j))),
             mode='constant', constant_values=-1
+        )
+
+        # Reset the map center.
+        self.map_center = Index2(
+            self.map_center.i + pad_minus_i,
+            self.map_center.j + pad_minus_j
         )
 
     def clear_sight_line(self, point):
@@ -141,12 +143,12 @@ class MapperHelper():
             point.x - self.camera_pos.x,
             point.y - self.camera_pos.y
         )
-        magnitude = math.sqrt(camera_to_point.x ** 2, camera_to_point.y ** 2)
+        magnitude = math.sqrt(camera_to_point.x ** 2 + camera_to_point.y ** 2)
         scale = self.map_scale / magnitude
         step = Vector2(camera_to_point.x * scale, camera_to_point.y * scale)
 
         # At points evenly spaced one cell apart from the camera to the point:
-        for i in range(magnitude):
+        for i in range(int(magnitude / self.map_scale)):
             # Mark the cell it's in as empty.
             index = self.project_to_grid(
                 Vector2(
@@ -154,4 +156,4 @@ class MapperHelper():
                     self.camera_pos.y + step.y * i
                 )
             )
-            self.map_grid[index.x, index.y] = 0
+            self.map_grid[index.i, index.j] = 0
