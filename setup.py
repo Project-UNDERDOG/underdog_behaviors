@@ -24,7 +24,8 @@ setup(
     },
     entry_points={
         'console_scripts': [
-            'orchestrator = underdog_behaviors.orchestrator:main'
+            'orchestrator = underdog_behaviors.orchestrator:main',
+            'navigator = underdog_behaviors.navigator:main',
         ],
     },
 )

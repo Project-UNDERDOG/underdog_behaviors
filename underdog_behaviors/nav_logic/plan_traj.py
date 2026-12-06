@@ -60,7 +60,7 @@ class Trajectory:
         return best_t
         
 
-def plan_trajectory(current_pos: Point2dMap, current_vel: CmdVel, target_pos: Point2dMap, map: OccupancyGrid, params: dict) -> tuple[Trajectory, dict]:
+def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: OccupancyGrid, params: dict) -> tuple[Trajectory, dict]:
     """
     plan a trajectory from the current point to the target point, given the map.
     returns a list of poses that represent the trajectory.
@@ -72,7 +72,6 @@ def plan_trajectory(current_pos: Point2dMap, current_vel: CmdVel, target_pos: Po
         max_linear_vel: float, the maximum linear velocity of the robot in m/s
         max_angular_vel: float, the maximum angular velocity of the robot in rad/s
         max_acceleration: float, the maximum acceleration of the robot in m/s^2
-    NOTE: current_vel is not supported at the moment.
     returns a tuple of (trajectory, debug), where trajectory is a toppra AbstractGeometricPath object, and debug is a dictionary containing the intermediate results of the planning process.
     debug dictionary contains:
     path: list of Point2dMap, the raw path from A* search
