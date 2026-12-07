@@ -48,6 +48,7 @@ class NavigatorNode(Node):
 
         self.planned_trajectory: Trajectory | None = None
         self.pointing_correct_direction = False
+        self.traj_start_time = None
         self.executed_trajectory: list[PoseStamped] = []
 
         # debug publishers
@@ -180,6 +181,7 @@ class NavigatorNode(Node):
             angular_error = (angular_error + np.pi) % (2 * np.pi) - np.pi
             if abs(angular_error) < 0.1:
                 self.pointing_correct_direction = True
+                self.traj_start_time = self.get_clock().now()
                 self.get_logger().info("Pointing in the correct direction, starting to follow trajectory")
             else:
                 # turn in place to face the direction of the trajectory
@@ -189,23 +191,27 @@ class NavigatorNode(Node):
                 self.cmd_vel_pub.publish(cmd_vel_msg)
                 return
 
-        closest_point, dist_to_traj = self.planned_trajectory.closest_point_to((current_posture[0], current_posture[1]))
+        elapsed_time = (self.get_clock().now() - self.traj_start_time).nanoseconds / 1e9
         
-        linear, angular = follow_trajectory(self.planned_trajectory, current_posture, params)
-
-        self.get_logger().info(f"Current posture: {current_posture}, closest point on trajectory: {closest_point}, distance to trajectory: {dist_to_traj:.2f}, cmd_vel: linear={linear:.2f}, angular={angular:.2f}")
+        linear, angular = follow_trajectory(self.planned_trajectory, current_posture, elapsed_time, params)
+        
+        # self.get_logger().info(f"Current posture: {current_posture}, cmd_vel: linear={linear:.2f}, angular={angular:.2f}")
+        if linear > 0.2 or abs(angular) > 1.5:
+            self.get_logger().warn(f"Commanded velocity is too high: linear={linear:.2f}, angular={angular:.2f}")
 
         # debug publishing
         target_point_msg = PointStamped()
         target_point_msg.header.frame_id = "map"
         target_point_msg.point.x = self.planned_trajectory.spline_points[-1][0]
         target_point_msg.point.y = self.planned_trajectory.spline_points[-1][1]
-        closest_point_msg = PointStamped()
-        closest_point_msg.header.frame_id = "map"
-        closest_point_msg.point.x = closest_point[0]
-        closest_point_msg.point.y = closest_point[1]
+        traj_point_msg = PointStamped()
+        traj_point_msg.header.frame_id = "map"
+        ref_point_polar = self.planned_trajectory.traj_toppra(elapsed_time)
+        ref_point_map = self.planned_trajectory.polar_to_map((ref_point_polar[0], ref_point_polar[1]))
+        traj_point_msg.point.x = ref_point_map[0]
+        traj_point_msg.point.y = ref_point_map[1]
         self.target_point_pub.publish(target_point_msg)
-        self.closest_point_pub.publish(closest_point_msg)
+        self.closest_point_pub.publish(traj_point_msg)
 
         self.executed_trajectory.append(PoseStamped(pose=msg.pose.pose, header=msg.header))
         executed_path_msg = Path()
@@ -214,22 +220,15 @@ class NavigatorNode(Node):
         self.executed_path_pub.publish(executed_path_msg)
 
         # check if we're at the end of the trajectory
-        if dist_to_traj < 0.1 and np.linalg.norm(np.array(closest_point) - np.array(self.planned_trajectory.spline_points[-1])) < 0.1:
+        if elapsed_time > self.planned_trajectory.traj_toppra.duration:
             self.get_logger().info("Reached the end of the trajectory")
             self.cmd_vel_pub.publish(Twist()) # stop the robot
             self.planned_trajectory = None
             self.pointing_correct_direction = False
+            self.traj_start_time = None
             self.initial_pose = None
             self.goal_pose = None
             return
-
-        # override: if we're at the start of the trajectory, we'll have zero speed
-        # so give us a nudge forward if we aren't moving
-        if dist_to_traj < 0.1 and np.linalg.norm(np.array(closest_point) - np.array(self.planned_trajectory.spline_points[0])) < 0.1:
-            if np.linalg.norm(np.array((msg.twist.twist.linear.x, msg.twist.twist.linear.y))) < 0.01:
-                self.get_logger().info("At the start of the trajectory and not moving, going forward")
-                linear = 0.1
-                angular = 0.0
 
         # if we've gotten this far, we have a linear and angular velocity to publish
         cmd_vel_msg = Twist()
@@ -238,7 +237,6 @@ class NavigatorNode(Node):
         self.cmd_vel_pub.publish(cmd_vel_msg)
         
 def main():
-    np.set_printoptions(precision=3, suppress=True)
     rclpy.init()
     node = NavigatorNode()
     rclpy.spin(node)

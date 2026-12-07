@@ -58,7 +58,22 @@ class Trajectory:
             else:
                 t_max = t
         return best_t
-        
+
+    def polar_to_map(self, point: Point2dPolar) -> Point2dMap:
+        """
+        Convert from summed polar to map coords.
+        """
+        # find the point in polar_points
+
+        min_dist = float('inf')
+        closest_idx = 0
+        for i, p in enumerate(self.polar_points):
+            dist = ((p[0] - point[0])**2 + (p[1] - point[1])**2)**0.5
+            if dist < min_dist:
+                min_dist = dist
+                closest_idx = i
+
+        return self.spline_points[closest_idx]
 
 def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: OccupancyGrid, params: dict) -> tuple[Trajectory, dict]:
     """
