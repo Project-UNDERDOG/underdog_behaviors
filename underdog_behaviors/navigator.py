@@ -47,6 +47,7 @@ class NavigatorNode(Node):
         self.odom_sub = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
 
         self.planned_trajectory: Trajectory | None = None
+        self.pointing_correct_direction = False
         self.executed_trajectory: list[PoseStamped] = []
 
         # debug publishers
@@ -172,9 +173,27 @@ class NavigatorNode(Node):
         theta_map_frame = theta_odom + theta_map
         current_posture = (x_map_frame, y_map_frame, theta_map_frame)
 
+        if not self.pointing_correct_direction:
+            # first, turn to face the direction of the trajectory
+            angular_error = self.planned_trajectory.theta_initial - current_posture[2]
+            # wrap the angular error to [-pi, pi]
+            angular_error = (angular_error + np.pi) % (2 * np.pi) - np.pi
+            if abs(angular_error) < 0.1:
+                self.pointing_correct_direction = True
+                self.get_logger().info("Pointing in the correct direction, starting to follow trajectory")
+            else:
+                # turn in place to face the direction of the trajectory
+                cmd_vel_msg = Twist()
+                cmd_vel_msg.linear.x = 0.0
+                cmd_vel_msg.angular.z = params['k_theta'] * angular_error
+                self.cmd_vel_pub.publish(cmd_vel_msg)
+                return
+
         closest_point, dist_to_traj = self.planned_trajectory.closest_point_to((current_posture[0], current_posture[1]))
         
         linear, angular = follow_trajectory(self.planned_trajectory, current_posture, params)
+
+        self.get_logger().info(f"Current posture: {current_posture}, closest point on trajectory: {closest_point}, distance to trajectory: {dist_to_traj:.2f}, cmd_vel: linear={linear:.2f}, angular={angular:.2f}")
 
         # debug publishing
         target_point_msg = PointStamped()
@@ -199,9 +218,18 @@ class NavigatorNode(Node):
             self.get_logger().info("Reached the end of the trajectory")
             self.cmd_vel_pub.publish(Twist()) # stop the robot
             self.planned_trajectory = None
+            self.pointing_correct_direction = False
             self.initial_pose = None
             self.goal_pose = None
             return
+
+        # override: if we're at the start of the trajectory, we'll have zero speed
+        # so give us a nudge forward if we aren't moving
+        if dist_to_traj < 0.1 and np.linalg.norm(np.array(closest_point) - np.array(self.planned_trajectory.spline_points[0])) < 0.1:
+            if np.linalg.norm(np.array((msg.twist.twist.linear.x, msg.twist.twist.linear.y))) < 0.01:
+                self.get_logger().info("At the start of the trajectory and not moving, going forward")
+                linear = 0.1
+                angular = 0.0
 
         # if we've gotten this far, we have a linear and angular velocity to publish
         cmd_vel_msg = Twist()
@@ -210,6 +238,7 @@ class NavigatorNode(Node):
         self.cmd_vel_pub.publish(cmd_vel_msg)
         
 def main():
+    np.set_printoptions(precision=3, suppress=True)
     rclpy.init()
     node = NavigatorNode()
     rclpy.spin(node)

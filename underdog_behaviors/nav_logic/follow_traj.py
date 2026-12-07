@@ -32,7 +32,7 @@ def follow_trajectory(traj: Trajectory, current_posture: Posture, params: dict) 
                     [0, 0, 1]])
     p_e = T_e @ (p_r - p_c) # error posture in the current frame
     # if there's no error, this is zero, if the goal is ahead of us, p_e[0] is positive, if not, its negative, etc.
-
+    print(f"p_e: {p_e}, reference_vel: {reference_vel}")
     # equation 8 in the paper gives the control law, which provides CmdVel given p_e and q_r:
     v = reference_vel[0] * np.cos(p_e[2]) + params['k_x'] * p_e[0]
     w = reference_vel[1] + reference_vel[0] * (params['k_y'] * p_e[1] + params['k_theta'] * np.sin(p_e[2]))
