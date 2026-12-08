@@ -27,6 +27,9 @@ class MapperHelper():
         map_scale (float): The size of each cell on the map in meters.
         floor_level (float): The height of the floor in the map frame.
         head_level (float): The height of the highest point on the robot.
+        max_depth (float): The maximum distance from the camera that valid obstacles can be.
+        min_height (float): The minimum translation.z value camera_to_map_transform can have.
+        max_height (float): The maximum translation.z value camera_to_map_transform can have.
     """
     def __init__(self, map_params):
         """
@@ -42,6 +45,9 @@ class MapperHelper():
         self.camera_pos = None
         self.floor_level = map_params["floor_level"]
         self.head_level = map_params["head_level"]
+        self.max_depth = map_params["max_depth"]
+        self.min_height = map_params["min_height"]
+        self.max_height = map_params["max_height"]
 
     def update_map(self, points):
         """
@@ -51,17 +57,26 @@ class MapperHelper():
             points (list<Point>): The locations of points on surfaces in the world.
         """
         # Find out which points the robot might collide with.
+        depths = [
+            math.sqrt((point.x - self.camera_pos.x) ** 2
+                   + (point.x - self.camera_pos.x) ** 2)
+            for point in points
+        ]
         points_at_robot_level = []
-        for point in points:
-            if self.floor_level <= point.z <= self.head_level:
+        depths_at_robot_level = []
+        for point, depth in zip(points, depths):
+            if(self.floor_level <= point.z <= self.head_level
+                and depth <= self.max_depth
+            ):
                 points_at_robot_level.append(point)
+                depths_at_robot_level.append(depth)
 
         # Expand the map to fit the camera and all the points.
         self.expand_map(points_at_robot_level)
 
         # Empty the map grid cells on a line segment between the camera and a point.
-        for point in points_at_robot_level:
-            self.clear_sight_line(point)
+        for point, depth in zip(points_at_robot_level, depths_at_robot_level):
+            self.clear_sight_line(point, depth)
 
         # Fill in grid cells with points in them.
         for point in points_at_robot_level:
@@ -91,7 +106,7 @@ class MapperHelper():
         """
         # Find the bounds of the grid.
         map_shape = self.map_grid.shape
-        
+
         # Find out how much to pad to the map.
         pad_plus_j = 0
         pad_plus_i = 0
@@ -129,13 +144,14 @@ class MapperHelper():
             self.map_center.j + pad_minus_j
         )
 
-    def clear_sight_line(self, point):
+    def clear_sight_line(self, point, distance):
         """
         Empty the map grid cells on a line segment between the camera and a point.
 
         Args:
             point (Point): A point on the map where everything
             between it and the camera is open space.
+            distance (float): The distance from the camera to the point.
         """
         # Find the vector pointing from the camera to the point,
         # with a magnitude of the size of each map cell, projected onto the map plane.
@@ -143,12 +159,11 @@ class MapperHelper():
             point.x - self.camera_pos.x,
             point.y - self.camera_pos.y
         )
-        magnitude = math.sqrt(camera_to_point.x ** 2 + camera_to_point.y ** 2)
-        scale = self.map_scale / magnitude
+        scale = self.map_scale / distance
         step = Vector2(camera_to_point.x * scale, camera_to_point.y * scale)
 
         # At points evenly spaced one cell apart from the camera to the point:
-        for i in range(int(magnitude / self.map_scale)):
+        for i in range(int(distance / self.map_scale)):
             # Mark the cell it's in as empty.
             index = self.project_to_grid(
                 Vector2(
@@ -157,3 +172,16 @@ class MapperHelper():
                 )
             )
             self.map_grid[index.i, index.j] = 0
+
+    def set_camera_to_map_transform(self, transform):
+        """
+        Set the camera to map transform and clamp it.
+
+        Args:
+            transform (TransformStamped): The unclamped camera to map transform.
+        """
+        self.camera_to_map_transform = transform
+        current_z = transform.translation.z
+        self.camera_to_map_transform.translation.z = max(
+            self.min_height, min(self.max_height, current_z)
+        )

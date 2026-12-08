@@ -52,11 +52,6 @@ class Mapper(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
 
-        # Initialize the temporary point cloud publisher for debugging.
-        self.temp_point_cloud_pub = self.create_publisher(
-            PointCloud2, "transformed_point_cloud", 10
-        )
-
         # Initialize the map publisher.
         map_qos = QoSProfile(
             depth=1,
@@ -76,11 +71,11 @@ class Mapper(Node):
         self.unprocessed_point_cloud = msg
 
         # Find the transformation from the point cloud to the map frame.
-        self.helper.camera_to_map_transform = self.tf_buffer.lookup_transform(
+        self.helper.set_camera_to_map_transform(self.tf_buffer.lookup_transform(
             "map",
             msg.header.frame_id,
             rclpy.time.Time()
-        )
+        ))
 
         # Calculate the position of the camera in the map frame.
         self.helper.camera_pos = self.helper.camera_to_map_transform.transform.translation
@@ -88,7 +83,7 @@ class Mapper(Node):
     def run_loop(self):
         """
         Extract a list of Points from the latest point cloud if it hasn't been processed yet.
-        Publish the Points as a PointCloud.
+        Update the map using the points.
         """
         # If there is no point cloud to process, don't update the map.
         if self.unprocessed_point_cloud is None:
@@ -100,9 +95,6 @@ class Mapper(Node):
             self.helper.camera_to_map_transform
         )
         self.unprocessed_point_cloud = None
-
-        # Publish the transformed point cloud to validate the transformation.
-        self.temp_point_cloud_pub.publish(transformed_cloud)
 
         # Read the points from the message
         points = point_cloud2.read_points_list(
