@@ -115,9 +115,9 @@ class ActionRecognitionNode(Node):
             frame_id = "odom",
             stamp = self.get_clock().now().to_msg()
         )
-        source_p = Point(x = source[0], y=source[1], z=source[2])
+        source_p = Point(x = float(source[0]), y=float(source[1]), z=float(source[2]))
         target = target or (0, 0, 0)
-        target_p = Point(x = target[0], y=target[1], z=target[2])
+        target_p = Point(x = float(target[0]), y=float(target[1]), z=float(target[2]))
         gesture = Gesture(header=header, source=source_p, target=target_p, type=type_name)
         self.gesture_publisher.publish(gesture)
         self.source_publisher.publish(PointStamped(header=header, point=source_p))
@@ -155,7 +155,7 @@ class ActionRecognitionNode(Node):
         
         # print(f"{shoulder=}, {elbow=}, {wrist=}")
 
-        odom_to_map = self.tf_buffer.lookup_transform("map", "odom", rclpy.time.Time())
+        odom_to_map = self.tf_buffer.lookup_transform("map", "odom", rclpy.time.Time()) # type: ignore
         camera_height = odom_to_map.transform.translation.z
         # print(f"{camera_height=}")
 
