@@ -28,8 +28,8 @@ def test_grid():
 
     helper.camera_pos = Vector2(0, 0)
     helper.update_map([
-        Point(x=10, y=5, z=0.1),
-        Point(x=10, y=10, z=0.1)
+        Point(x=0.5, y=1.0, z=0.3),
+        Point(x=1.0, y=1.0, z=0.3)
     ])
 
     colors = ['#7f7f7f', '#ffffff', '#ffcccc', '#000000']

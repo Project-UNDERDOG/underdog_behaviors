@@ -59,7 +59,7 @@ class MapperHelper():
         # Find out which points the robot might collide with.
         depths = [
             math.sqrt((point.x - self.camera_pos.x) ** 2
-                   + (point.x - self.camera_pos.x) ** 2)
+                   + (point.y - self.camera_pos.y) ** 2)
             for point in points
         ]
         points_at_robot_level = []
