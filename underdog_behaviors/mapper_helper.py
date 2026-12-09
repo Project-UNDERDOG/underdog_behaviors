@@ -30,6 +30,8 @@ class MapperHelper():
         max_depth (float): The maximum distance from the camera that valid obstacles can be.
         min_height (float): The minimum translation.z value camera_to_map_transform can have.
         max_height (float): The maximum translation.z value camera_to_map_transform can have.
+        re_mark_fraction (float): The fraction of the difference between a cell's value
+            and the value it's updated with that the cell's value changes by when re-marked.
     """
     def __init__(self, map_params):
         """
@@ -48,6 +50,7 @@ class MapperHelper():
         self.max_depth = map_params["max_depth"]
         self.min_height = map_params["min_height"]
         self.max_height = map_params["max_height"]
+        self.re_mark_fraction = map_params["re_mark_fraction"]
 
     def update_map(self, points):
         """
@@ -81,7 +84,7 @@ class MapperHelper():
         # Fill in grid cells with points in them.
         for point in points_at_robot_level:
             index = self.project_to_grid(point)
-            self.map_grid[index.i, index.j] = 100
+            self.mark_obstacle(index)
 
     def project_to_grid(self, point):
         """
@@ -163,7 +166,7 @@ class MapperHelper():
         step = Vector2(camera_to_point.x * scale, camera_to_point.y * scale)
 
         # At points evenly spaced one cell apart from the camera to the point:
-        for i in range(int(distance / self.map_scale)):
+        for i in range(int(distance / self.map_scale) - 1):
             # Mark the cell it's in as empty.
             index = self.project_to_grid(
                 Vector2(
@@ -171,7 +174,7 @@ class MapperHelper():
                     self.camera_pos.y + step.y * i
                 )
             )
-            self.map_grid[index.i, index.j] = 0
+            self.mark_empty(index)
 
     def set_camera_to_map_transform(self, transform):
         """
@@ -181,7 +184,45 @@ class MapperHelper():
             transform (TransformStamped): The unclamped camera to map transform.
         """
         self.camera_to_map_transform = transform
-        current_z = transform.translation.z
-        self.camera_to_map_transform.translation.z = max(
+        current_z = transform.transform.translation.z
+        self.camera_to_map_transform.transform.translation.z = max(
             self.min_height, min(self.max_height, current_z)
         )
+
+    def mark_obstacle(self, cell):
+        """
+        Mark a cell in the map grid as containing an obstacle.
+
+        Args:
+            cell (Index2): The cell to mark.
+        """
+        # If the cell has never been marked, set its value to 100.
+        if self.map_grid[cell.i, cell.j] < 0:
+            self.map_grid[cell.i, cell.j] = 100
+
+        # Otherwise, half the difference between its value and 100.
+        else:
+            difference = (100 - self.map_grid[cell.i, cell.j])
+            self.map_grid[cell.i, cell.j] += int(difference * self.re_mark_fraction)
+            self.map_grid[cell.i, cell.j] = min(
+                self.map_grid[cell.i, cell.j], 100
+            )
+
+    def mark_empty(self, cell):
+        """
+        Mark a cell in the map grid as not containing any obstacles.
+
+        Args:
+            cell (Index2): The cell to mark.
+        """
+        # If the cell has never been marked, set its value to 0.
+        if self.map_grid[cell.i, cell.j] < 0:
+            self.map_grid[cell.i, cell.j] = 0
+
+        # Otherwise, half the difference between its value and 0.
+        else:
+            self.map_grid[cell.i, cell.j] -= int(
+                self.map_grid[cell.i, cell.j] * self.re_mark_fraction)
+            self.map_grid[cell.i, cell.j] = max(
+                self.map_grid[cell.i, cell.j], 0
+            )

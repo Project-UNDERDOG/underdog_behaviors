@@ -26,15 +26,21 @@ def test_grid():
         map_params = yaml.safe_load(file)
     helper = MapperHelper(map_params)
 
-    helper.camera_pos = Vector2(0, 0)
+    helper.camera_pos = Vector2(0.001, 0.001)
     helper.update_map([
         Point(x=0.5, y=1.0, z=0.3),
-        Point(x=1.0, y=1.0, z=0.3)
+        Point(x=1.0, y=1.0, z=0.3),
+        Point(x=1.0, y=0.0, z=0.3)
     ])
 
-    colors = ['#7f7f7f', '#ffffff', '#ffcccc', '#000000']
+    helper.camera_pos = Vector2(0.99, -0.501)
+    helper.update_map([
+        Point(x=1.0, y=0.5, z=0.3)
+    ])
+
+    colors = ["#bfe3ff", '#ffffff', '#000000']
     cmap = ListedColormap(colors)
-    bounds = [-1.5, -0.5, 0.5, 99.5, 100.5]
+    bounds = [-1.5, -0.5, 0.5, 100.5]
     norm = BoundaryNorm(bounds, cmap.N)
     plt.imshow(helper.map_grid, origin='lower', cmap=cmap, norm=norm)
     plt.show()
