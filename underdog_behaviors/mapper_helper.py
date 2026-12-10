@@ -200,10 +200,10 @@ class MapperHelper():
         if self.map_grid[cell.i, cell.j] < 0:
             self.map_grid[cell.i, cell.j] = 100
 
-        # Otherwise, half the difference between its value and 100.
+        # Otherwise, decrease the difference between its value and 100 by a fraction of itself.
         else:
             difference = (100 - self.map_grid[cell.i, cell.j])
-            self.map_grid[cell.i, cell.j] += int(difference * self.re_mark_fraction)
+            self.map_grid[cell.i, cell.j] += math.ceil(difference * self.re_mark_fraction)
             self.map_grid[cell.i, cell.j] = min(
                 self.map_grid[cell.i, cell.j], 100
             )
@@ -219,9 +219,9 @@ class MapperHelper():
         if self.map_grid[cell.i, cell.j] < 0:
             self.map_grid[cell.i, cell.j] = 0
 
-        # Otherwise, half the difference between its value and 0.
+        # Otherwise, decrease the difference between its value and 0 by a fraction of itself.
         else:
-            self.map_grid[cell.i, cell.j] -= int(
+            self.map_grid[cell.i, cell.j] -= math.ceil(
                 self.map_grid[cell.i, cell.j] * self.re_mark_fraction)
             self.map_grid[cell.i, cell.j] = max(
                 self.map_grid[cell.i, cell.j], 0
