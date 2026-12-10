@@ -1,6 +1,7 @@
 from glob import glob
 import os
 from setuptools import find_packages, setup
+from glob import glob
 
 package_name = 'underdog_behaviors'
 
@@ -13,6 +14,7 @@ setup(
             ['resource/' + package_name]),
         ('share/' + package_name, ['package.xml']),
         (os.path.join('share', package_name, 'launch'), glob('launch/*.py')),
+        ('share/' + package_name + '/config', glob('config/*'))
     ],
     install_requires=['setuptools'],
     zip_safe=True,
@@ -29,6 +31,7 @@ setup(
         'console_scripts': [
             'orchestrator = underdog_behaviors.orchestrator:main',
             'navigator = underdog_behaviors.navigator:main',
+            'mapper = underdog_behaviors.mapper:main'
         ],
     },
 )
