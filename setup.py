@@ -30,7 +30,7 @@ setup(
     entry_points={
         'console_scripts': [
             'orchestrator = underdog_behaviors.orchestrator:main',
-            'action_recognition = underdog_behaviors.action_recognition:main'
+            'action_recognition = underdog_behaviors.action_recognition:main',
             'navigator = underdog_behaviors.navigator:main',
             'mapper = underdog_behaviors.mapper:main'
         ],
