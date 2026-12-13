@@ -44,7 +44,7 @@ class NavigatorNode(Node):
 
         # setup for later
         self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel', 10)
-        self.odom_sub = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
+        self.odom_sub = self.create_subscription(Odometry, '/zed/zed_node/odom', self.odom_callback, 10)
 
         self.planned_trajectory: Trajectory | None = None
         self.pointing_correct_direction = False
@@ -80,7 +80,7 @@ class NavigatorNode(Node):
         # broadcast a new tf for map->odom
         current_odom = None
         try:
-            current_odom = self.tf_buffer.lookup_transform("odom", "base_link", RTime(), timeout=RDuration(seconds=0))
+            current_odom = self.tf_buffer.lookup_transform("zed_odom", "zed_camera_link", self.get_clock().now() - RDuration(seconds=0.5), timeout=RDuration(seconds=0))
         except Exception as e:
             # there's no odom yet, assume it's at the origin
             self.get_logger().warn(f"Could not get current odom transform: {e}, assuming odom is at the origin")
@@ -100,10 +100,10 @@ class NavigatorNode(Node):
             transform = TransformStamped()
             transform.header.stamp = self.get_clock().now().to_msg()
             transform.header.frame_id = "map"
-            transform.child_frame_id = "odom"
+            transform.child_frame_id = "zed_odom"
             transform.transform.translation.x = x_map_to_odom
             transform.transform.translation.y = y_map_to_odom
-            transform.transform.translation.z = 0.0
+            transform.transform.translation.z = current_odom.transform.translation.z # keep the z translation the same as the current odom
             q = quaternion_from_euler(0, 0, theta_map_to_odom)
             transform.transform.rotation = Quaternion(x=q[0], y=q[1], z=q[2], w=q[3])
         else:
@@ -111,7 +111,7 @@ class NavigatorNode(Node):
             transform = TransformStamped()
             transform.header.stamp = self.get_clock().now().to_msg()
             transform.header.frame_id = "map"
-            transform.child_frame_id = "odom"
+            transform.child_frame_id = "zed_odom"
             transform.transform.translation.x = self.initial_pose.position.x
             transform.transform.translation.y = self.initial_pose.position.y
             transform.transform.translation.z = self.initial_pose.position.z
@@ -167,7 +167,7 @@ class NavigatorNode(Node):
             return
         x_odom, y_odom, theta_odom = pose_to_tuple(msg.pose.pose)
         x_map, y_map, theta_map = pose_to_tuple(self.tf.transform)
-
+    
         # convert the odom pose to map frame
         x_map_frame = x_odom * np.cos(theta_map) - y_odom * np.sin(theta_map) + x_map
         y_map_frame = x_odom * np.sin(theta_map) + y_odom * np.cos(theta_map) + y_map
