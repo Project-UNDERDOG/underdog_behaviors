@@ -38,7 +38,7 @@ class NavigatorNode(Node):
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
         self.tf_broadcaster = TransformBroadcaster(self)
-        self.tf_timer = self.create_timer(0.1, self.broadcast_tf)
+        # self.tf_timer = self.create_timer(0.1, self.broadcast_tf)
         self.tf = None
         self.get_logger().info("Map fetched, waiting for initial and goal poses...")
 
@@ -61,13 +61,13 @@ class NavigatorNode(Node):
         self.declare_parameter("linear_kp", 0.5)
         self.declare_parameter("angular_kp", 1)
 
-    def broadcast_tf(self):
-        """
-        just constantly broadcast the map->odom transform so that rviz knows about it
-        """
-        if self.tf is not None:
-            self.tf.header.stamp = (self.get_clock().now()).to_msg()
-            self.tf_broadcaster.sendTransform(self.tf)
+    # def broadcast_tf(self):
+    #     """
+    #     just constantly broadcast the map->odom transform so that rviz knows about it
+    #     """
+    #     if self.tf is not None:
+    #         self.tf.header.stamp = (self.get_clock().now()).to_msg()
+    #         self.tf_broadcaster.sendTransform(self.tf)
 
     def set_initial_pose(self, msg: PoseWithCovarianceStamped):
         """
@@ -162,16 +162,9 @@ class NavigatorNode(Node):
         if self.planned_trajectory is None:
             return # no trajectory to follow yet
 
-        if self.tf is None:
-            self.get_logger().warn("No map->odom transform available, cannot follow path")
-            return
-        x_odom, y_odom, theta_odom = pose_to_tuple(msg.pose.pose)
-        x_map, y_map, theta_map = pose_to_tuple(self.tf.transform)
-
-        # convert the odom pose to map frame
-        x_map_frame = x_odom * np.cos(theta_map) - y_odom * np.sin(theta_map) + x_map
-        y_map_frame = x_odom * np.sin(theta_map) + y_odom * np.cos(theta_map) + y_map
-        theta_map_frame = theta_odom + theta_map
+        # convert odom message from odom frame to map frame
+        odom_map = self.tf_buffer.transform(msg, "map")
+        x_map_frame, y_map_frame, theta_map_frame = pose_to_tuple(odom_map.pose) # pyright: ignore[reportAttributeAccessIssue, reportArgumentType]
         current_posture = (x_map_frame, y_map_frame, theta_map_frame)
 
         if not self.pointing_correct_direction:
