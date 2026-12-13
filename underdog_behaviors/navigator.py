@@ -1,3 +1,4 @@
+import tf2_geometry_msgs
 from .angle_helpers import pose_to_tuple, quaternion_from_euler
 from rclpy.duration import Duration as RDuration
 from rclpy.time import Time as RTime
@@ -10,6 +11,7 @@ from nav_msgs.msg import OccupancyGrid, Path, Odometry
 from .nav_logic import plan_trajectory, follow_trajectory
 from .nav_logic.plan_traj import Trajectory
 from .nav_params import params
+from std_msgs.msg import Header
 from tf2_ros import TransformBroadcaster, Buffer, TransformListener, TransformStamped
 
 
@@ -80,7 +82,7 @@ class NavigatorNode(Node):
         # broadcast a new tf for map->odom
         current_odom = None
         try:
-            current_odom = self.tf_buffer.lookup_transform("odom", "base_link", RTime(), timeout=RDuration(seconds=0))
+            current_odom = self.tf_buffer.lookup_transform("", "base_link", RTime(), timeout=RDuration(seconds=1))
         except Exception as e:
             # there's no odom yet, assume it's at the origin
             self.get_logger().warn(f"Could not get current odom transform: {e}, assuming odom is at the origin")
@@ -122,23 +124,48 @@ class NavigatorNode(Node):
             self.get_logger().info("Initial and goal poses received, planning trajectory...")
             self.plan_trajectory()
 
+    def get_initial_pose(self):
+        """
+        get our position from tf, in the map frame
+        """
+        current_map = None
+        try:
+            current_map = self.tf_buffer.lookup_transform("map", "base_link", RTime(), timeout=RDuration(seconds=0))
+        except Exception as e:
+            # there's no odom yet, assume it's at the origin
+            self.get_logger().warn(f"Could not get current map transform: {e}, assuming we're at the origin")
+
+        self.initial_pose = Pose()
+        self.initial_pose.position.x = current_map.transform.translation.x
+        self.initial_pose.position.y = current_map.transform.translation.y
+        self.initial_pose.position.z = current_map.transform.translation.z
+
+        self.initial_pose.orientation = current_map.transform.rotation
+
     def set_goal_pose(self, msg: PoseStamped):
         """
         store the goal pose given to us by rviz, and plan a trajectory if we already have an initial pose
         """
         self.get_logger().info(f"Received goal pose: {msg.pose}")
         self.goal_pose = msg.pose
-        if self.initial_pose is not None:
-            self.get_logger().info("Initial and goal poses received, planning trajectory...")
-            self.plan_trajectory()
+        self.get_initial_pose()
+        self.get_logger().info("Initial and goal poses received, planning trajectory...")
+        self.plan_trajectory()
 
     def plan_trajectory(self):
         """
         plan a trajectory from the initial pose to the goal pose
         """
+        self.get_logger().info("in planning trajectory")
         current_pos = (self.initial_pose.position.x, self.initial_pose.position.y)
         target_pos = (self.goal_pose.position.x, self.goal_pose.position.y)
-        self.planned_trajectory, _ = plan_trajectory(current_pos, target_pos, self.map, params)
+        try:
+            self.planned_trajectory, _ = plan_trajectory(current_pos, target_pos, self.map, params)
+        except Exception as e:
+            self.get_logger().error("...trajectory planning failed :(")
+            self.get_logger().error(str(e))
+            return
+        
         self.get_logger().info(f"Planned trajectory lasting {self.planned_trajectory.traj_toppra.duration:.2f} seconds with {len(self.planned_trajectory.spline_points)} points.")
         # convert the list of poses to PoseStamped for Path
         path_msg = Path()
@@ -163,8 +190,14 @@ class NavigatorNode(Node):
             return # no trajectory to follow yet
 
         # convert odom message from odom frame to map frame
-        odom_map = self.tf_buffer.transform(msg, "map")
-        x_map_frame, y_map_frame, theta_map_frame = pose_to_tuple(odom_map.pose) # pyright: ignore[reportAttributeAccessIssue, reportArgumentType]
+        odom_pose_stamped = PoseStamped()
+        header = Header()
+        header.frame_id = msg.header.frame_id
+        header.stamp = (RTime.from_msg(msg.header.stamp) - RDuration(seconds=1)).to_msg()
+        odom_pose_stamped.header = header
+        odom_pose_stamped.pose = msg.pose.pose
+        pose_map = self.tf_buffer.transform(odom_pose_stamped, "map")
+        x_map_frame, y_map_frame, theta_map_frame = pose_to_tuple(pose_map.pose) # pyright: ignore[reportAttributeAccessIssue, reportArgumentType]
         current_posture = (x_map_frame, y_map_frame, theta_map_frame)
 
         if not self.pointing_correct_direction:

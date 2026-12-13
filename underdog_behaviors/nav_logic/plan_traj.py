@@ -117,7 +117,9 @@ def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: Occupa
     # 4a. convert spline to robot frame/polar coordinates, since our velocity constraints are relative to robot orientation
     # 4b. run spline through toppra path parameterizer. inputs are sampled points along the spline, outputs are time-scaled points.
     ofield = OccupancyField(map)
+    print(f"Built occupancy field")
     path = a_star_search(current_pos, target_pos, map, ofield, params)
+    print(f"Computed A* path")
     if path is None:
         raise ValueError("No path found from current position to target position.")
     if len(path) >= 4:
@@ -129,6 +131,7 @@ def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: Occupa
             spline_points = simplified_path
     else:
         spline_points = path
+    print(f"Simplified path")
     # if there's too long of a gap between points (can happen w/ simplification), interpolate more points linearly
     for i in range(len(spline_points) - 1):
         p1 = spline_points[i]
@@ -144,6 +147,7 @@ def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: Occupa
                 )
                 spline_points.insert(i + j, new_point)
     polar_points = spline_to_polar(spline_points)
+    print(f"Retiming path...")
     traj_toppra = retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_linear_acceleration'], params['max_angular_acceleration'])
     debug = {
         'path': path,
@@ -157,4 +161,5 @@ def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: Occupa
         polar_points=polar_points,
         theta_initial=polar_points[0][1]
     )
+    print(f"Retimed path.")
     return traj, debug

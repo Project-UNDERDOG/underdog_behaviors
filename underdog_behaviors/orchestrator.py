@@ -23,7 +23,7 @@ class ActionRecognitionNode(Node):
     def publish_static_transform(self):
         """Austin came up with this ask him if you have questions :)"""
         t = np.array([
-            0.15,
+            0.075,
             0,
             0.135,
         ])
@@ -51,7 +51,7 @@ class ActionRecognitionNode(Node):
             q_inv
         )
 
-        self.tf_static_broadcaster.sendTransform(t)
+        self.tf_static_broadcaster.sendTransform(inv)
 
 
 

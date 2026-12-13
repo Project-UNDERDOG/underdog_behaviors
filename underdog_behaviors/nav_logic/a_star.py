@@ -1,3 +1,5 @@
+from turtle import distance
+
 from .types import Point2dMap, CellPos
 from ..occupancy_field import OccupancyField
 from nav_msgs.msg import OccupancyGrid
@@ -30,9 +32,9 @@ def _is_cell_occupied(cell_pos: CellPos, map: OccupancyGrid) -> bool:
     """
     x_cell, y_cell = cell_pos
     if x_cell < 0 or x_cell >= map.info.width or y_cell < 0 or y_cell >= map.info.height:
-        return True # out of bounds is considered occupied
+        return False # out of bounds is considered unoccupied
     index = y_cell * map.info.width + x_cell
-    return map.data[index] > 50 # threshold for occupancy
+    return map.data[index] > 50  # threshold for occupancy
 
 def _get_cell_cost(cell_pos: CellPos, map: OccupancyGrid, ofield: OccupancyField, params: dict) -> float:
     """
@@ -44,7 +46,11 @@ def _get_cell_cost(cell_pos: CellPos, map: OccupancyGrid, ofield: OccupancyField
         return float('inf') # occupied cells have infinite cost
     # get distance to closest obstacle from occupancy field
     x_cell, y_cell = cell_pos
-    distance_to_obstacle = ofield.closest_occ[x_cell, y_cell]
+    try:
+        distance_to_obstacle = ofield.closest_occ[x_cell, y_cell]
+    except IndexError:
+        # out of bounds, assume free
+        return 0.0
     if distance_to_obstacle < params['robot_radius']:
         return float('inf') # cells too close to obstacles have infinite cost
     # still add some cost for being closer than 2 * robot_radius to obstacles
