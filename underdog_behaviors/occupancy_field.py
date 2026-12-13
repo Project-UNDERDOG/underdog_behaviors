@@ -55,7 +55,7 @@ class OccupancyField(object):
                     # this point would have landed on the original map
                     ind = old_i + old_j * old_width
                     # check if there's something here
-                    if self.map.data[ind] > 0:
+                    if self.map.data[ind] > 50:
                         total_occupied += 1
                 X[curr, 0] = float(i)
                 X[curr, 1] = float(j)
@@ -73,7 +73,7 @@ class OccupancyField(object):
                 if old_i >= 0 and old_i < old_width and old_j >= 0 and old_j < old_height:
                     # this point would have landed on the original map
                     ind = old_i + old_j * old_width
-                    if self.map.data[ind] > 0:
+                    if self.map.data[ind] > 50:
                         # there's something here, note that
                         occupied[curr, 0] = float(i)
                         occupied[curr, 1] = float(j)
