@@ -35,7 +35,7 @@ def spline_to_polar(spline_points: list[Point2dMap]) -> list[Point2dPolar]:
         polar_points[0] = (polar_points[0][0], polar_points[1][1])
     return polar_points
 
-def retime_spline(polar_points: list[Point2dPolar], max_linear_vel: float, max_angular_vel: float, max_acceleration: float) -> ta.interpolator.AbstractGeometricPath:
+def retime_spline(polar_points: list[Point2dPolar], max_linear_vel: float, max_angular_vel: float, max_linear_acceleration: float, max_angular_acceleration: float) -> ta.interpolator.AbstractGeometricPath:
     """
     Given a list of points in polar coordinates, calculate the time
     at each point along the spline, such that the robot's maximum
@@ -46,7 +46,7 @@ def retime_spline(polar_points: list[Point2dPolar], max_linear_vel: float, max_a
     waypoints = np.unwrap(polar_points, axis=0)  # unwrap theta to avoid discontinuities
     path = ta.SplineInterpolator(point_s_vals, waypoints)  # clamped to ensure start and end velocities are zero
     vlims = np.array([[-max_linear_vel, max_linear_vel], [-max_angular_vel, max_angular_vel]])
-    alims = np.array([[-max_acceleration, max_acceleration], [-max_acceleration, max_acceleration]])
+    alims = np.array([[-max_linear_acceleration, max_linear_acceleration], [-max_angular_acceleration, max_angular_acceleration]])
     pc_vel = constraint.JointVelocityConstraint(vlims)
     pc_acc = constraint.JointAccelerationConstraint(alims)
     instance = algo.TOPPRA([pc_vel, pc_acc], path, parametrizer="ParametrizeConstAccel", gridpt_max_err_threshold=1e-5)

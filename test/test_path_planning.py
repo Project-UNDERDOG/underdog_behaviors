@@ -230,13 +230,14 @@ def test_retime_spline(map: OccupancyGrid, plt):
         'wall_prox_weight': 8.0,
         'max_linear_vel': 0.5,
         'max_angular_vel': 1.0,
-        'max_acceleration': 0.2,
+        'max_linear_acceleration': 0.2,
+        'max_angular_acceleration': 0.2,
     }
     path = a_star.a_star_search(start, goal, map, ofield, params)
     simplified_path = splines.simplify_path(path, epsilon=0.05)
     spline_points = splines.generate_catmull_rom_spline(simplified_path, num_points=10)
     polar_points = retiming.spline_to_polar(spline_points)
-    traj = retiming.retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_acceleration'])
+    traj = retiming.retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_linear_acceleration'], params['max_angular_acceleration'])
     
     # plot the retimed trajectory on the map
     plt.imshow(np.array(map.data).reshape((map.info.height, map.info.width)), cmap='Greys', origin='lower')
@@ -313,12 +314,14 @@ def test_e2e_traj_planning(map: OccupancyGrid, start, goal, plt):
         'robot_radius': 0.1,
         'wall_prox_weight': 8.0,
         'path_simplification_epsilon': 0.05,
+        'max_gap_between_points': 0.1,
         'spline_num_points': 50,
         'max_linear_vel': 0.5,
         'max_angular_vel': 1.0,
-        'max_acceleration': 0.2,
+        'max_linear_acceleration': 0.2,
+        'max_angular_acceleration': 0.2,
     }
-    traj, debug = plan_traj.plan_trajectory(start, (0,0), goal, map, params)
+    traj, debug = plan_traj.plan_trajectory(start, goal, map, params)
     # reconstruct the path from the planned velocities
     ts_sample = np.linspace(0, traj.traj_toppra.duration, int(traj.traj_toppra.duration * 50))  # sample at 50 Hz
     qs_sample = traj.traj_toppra(ts_sample) # retimed positions
@@ -339,6 +342,24 @@ def test_e2e_traj_planning(map: OccupancyGrid, start, goal, plt):
         y_curr = y_prev + linear_vel * np.sin(current_theta) * dt
         x_reconstructed.append(x_curr)
         y_reconstructed.append(y_curr)
+
+    # check that the map coordinates don't get "stuck" when converting from polar coords
+    last_map_point = None
+    stuck_point_idxs = []
+    stuck_point_count = 0
+    max_stuck_point_count = 0
+    for i, point_polar in enumerate(qs_sample):
+        point_map = traj.polar_to_map(point_polar)
+        if last_map_point is not None:
+            if np.allclose(point_map, last_map_point, atol=1e-3):
+                stuck_point_count += 1
+                if stuck_point_count > 5:  # allow a few points to be the same, but not too many
+                    stuck_point_idxs.append(i)
+                if stuck_point_count > max_stuck_point_count:
+                    max_stuck_point_count = stuck_point_count
+            else:
+                stuck_point_count = 0
+        last_map_point = point_map
 
     # plot the entire trajectory planning process on the map
     fig, axs = plt.subplot_mosaic([['pos', 'map'], ['vel', 'map'], ['acc', 'polar']], figsize=(10, 8))
@@ -374,6 +395,11 @@ def test_e2e_traj_planning(map: OccupancyGrid, start, goal, plt):
     reconstructed_x = [(x - map.info.origin.position.x) / map.info.resolution for x in x_reconstructed]
     reconstructed_y = [(y - map.info.origin.position.y) / map.info.resolution for y in y_reconstructed]
     axs['map'].plot(reconstructed_x, reconstructed_y, 'b-', label='Reconstructed Path')
+    # color stuck points in the reconstructed path
+    if len(stuck_point_idxs) > 0:
+        stuck_x = [reconstructed_x[i] for i in stuck_point_idxs]
+        stuck_y = [reconstructed_y[i] for i in stuck_point_idxs]
+        axs['map'].scatter(stuck_x, stuck_y, c='orange', marker='x', label='Stuck Points')
     axs['map'].scatter([(start[0] - map.info.origin.position.x) / map.info.resolution], [(start[1] - map.info.origin.position.y) / map.info.resolution], c='g', marker='o', label='Start')
     axs['map'].scatter([(goal[0] - map.info.origin.position.x) / map.info.resolution], [(goal[1] - map.info.origin.position.y) / map.info.resolution], c='b', marker='x', label='Goal')
     axs['map'].legend()
@@ -390,6 +416,7 @@ def test_e2e_traj_planning(map: OccupancyGrid, start, goal, plt):
         axis=2,
     )
     assert np.max(np.min(distances, axis=1)) <= 0.05, "Reconstructed path deviates from the original spline"
+    assert max_stuck_point_count <= 20, f"Too many consecutive stuck points in map coordinates: {max_stuck_point_count}"
 
 # at this point, we trust traj planning enough to make it a fixture for future use
 @pytest.fixture
@@ -400,12 +427,14 @@ def traj(map: OccupancyGrid) -> plan_traj.Trajectory:
         'robot_radius': 0.1,
         'wall_prox_weight': 8.0,
         'path_simplification_epsilon': 0.05,
+        'max_gap_between_points': 0.1,
         'spline_num_points': 50,
         'max_linear_vel': 0.5,
         'max_angular_vel': 1.0,
-        'max_acceleration': 0.2,
+        'max_linear_acceleration': 0.2,
+        'max_angular_acceleration': 0.2,
     }
-    traj, debug = plan_traj.plan_trajectory(start, (0,0), goal, map, params)
+    traj, debug = plan_traj.plan_trajectory(start, goal, map, params)
     return traj
 
 def test_closest_point_to(traj: plan_traj.Trajectory):

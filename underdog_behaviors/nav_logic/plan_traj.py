@@ -1,5 +1,6 @@
 from dataclasses import dataclass
 from nav_msgs.msg import OccupancyGrid
+import numpy as np
 from toppra.interpolator import AbstractGeometricPath
 
 from .types import Point2dMap, Point2dPolar, CmdVel
@@ -29,6 +30,16 @@ class Trajectory:
         if closest_point is None:
             raise ValueError("Trajectory has no points.")
         return closest_point, min_dist
+
+    def _wrap_angle(self, angle: float) -> float:
+        """
+        wrap an angle to [-pi, pi]
+        """
+        while angle > np.pi:
+            angle -= 2 * np.pi
+        while angle < -np.pi:
+            angle += 2 * np.pi
+        return angle
 
     def expected_time_at_point(self, point: Point2dMap) -> float:
         """
@@ -64,7 +75,7 @@ class Trajectory:
         Convert from summed polar to map coords.
         """
         # find the point in polar_points
-
+        point = (point[0], self._wrap_angle(point[1]))
         min_dist = float('inf')
         closest_idx = 0
         for i, p in enumerate(self.polar_points):
@@ -72,7 +83,8 @@ class Trajectory:
             if dist < min_dist:
                 min_dist = dist
                 closest_idx = i
-
+        if min_dist > 0.1:
+            print(f"Warning: point {point} is far from the trajectory, closest point is {self.polar_points[closest_idx]} with distance {min_dist}")
         return self.spline_points[closest_idx]
 
 def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: OccupancyGrid, params: dict) -> tuple[Trajectory, dict]:
@@ -84,9 +96,11 @@ def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: Occupa
         wall_prox_weight: float, extra cost for being within robot_radius of a wall. higher means more conservative path.
         path_simplification_epsilon: float, epsilon for the Ramer-Douglas-Peucker algorithm. higher means more simplified path.
         spline_num_points: int, the number of points to generate along each sub-spline. higher means smoother path.
+        max_gap_between_points: float, the maximum distance between points in the spline. gaps will be filled in with linear interpolation.
         max_linear_vel: float, the maximum linear velocity of the robot in m/s
         max_angular_vel: float, the maximum angular velocity of the robot in rad/s
-        max_acceleration: float, the maximum acceleration of the robot in m/s^2
+        max_linear_acceleration: float, the maximum linear acceleration of the robot in m/s^2
+        max_angular_acceleration: float, the maximum angular acceleration of the robot in rad/s^2
     returns a tuple of (trajectory, debug), where trajectory is a toppra AbstractGeometricPath object, and debug is a dictionary containing the intermediate results of the planning process.
     debug dictionary contains:
     path: list of Point2dMap, the raw path from A* search
@@ -115,8 +129,22 @@ def plan_trajectory(current_pos: Point2dMap, target_pos: Point2dMap, map: Occupa
             spline_points = simplified_path
     else:
         spline_points = path
+    # if there's too long of a gap between points (can happen w/ simplification), interpolate more points linearly
+    for i in range(len(spline_points) - 1):
+        p1 = spline_points[i]
+        p2 = spline_points[i + 1]
+        dist = ((p2[0] - p1[0])**2 + (p2[1] - p1[1])**2)**0.5
+        if dist > params['max_gap_between_points']:
+            num_extra_points = int(dist / (params['max_gap_between_points'])) - 1
+            print(f"Adding {num_extra_points} extra points between {p1} and {p2} due to gap of {dist:.3f}m")
+            for j in range(1, num_extra_points + 1):
+                new_point = (
+                    p1[0] + (p2[0] - p1[0]) * j / (num_extra_points + 1),
+                    p1[1] + (p2[1] - p1[1]) * j / (num_extra_points + 1)
+                )
+                spline_points.insert(i + j, new_point)
     polar_points = spline_to_polar(spline_points)
-    traj_toppra = retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_acceleration'])
+    traj_toppra = retime_spline(polar_points, params['max_linear_vel'], params['max_angular_vel'], params['max_linear_acceleration'], params['max_angular_acceleration'])
     debug = {
         'path': path,
         'simplified_path': simplified_path if len(path) >= 4 else None,
