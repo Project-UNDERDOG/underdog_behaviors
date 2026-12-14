@@ -28,8 +28,7 @@ class MapperHelper():
         floor_level (float): The height of the floor in the map frame.
         head_level (float): The height of the highest point on the robot.
         max_depth (float): The maximum distance from the camera that valid obstacles can be.
-        min_height (float): The minimum translation.z value camera_to_map_transform can have.
-        max_height (float): The maximum translation.z value camera_to_map_transform can have.
+        camera_height (float): The height of the camera in the map frame.
         re_mark_fraction (float): The fraction of the difference between a cell's value
             and the value it's updated with that the cell's value changes by when re-marked.
     """
@@ -48,8 +47,7 @@ class MapperHelper():
         self.floor_level = map_params["floor_level"]
         self.head_level = map_params["head_level"]
         self.max_depth = map_params["max_depth"]
-        self.min_height = map_params["min_height"]
-        self.max_height = map_params["max_height"]
+        self.camera_height = map_params["camera_height"]
         self.re_mark_fraction = map_params["re_mark_fraction"]
 
     def update_map(self, points):
@@ -184,10 +182,7 @@ class MapperHelper():
             transform (TransformStamped): The unclamped camera to map transform.
         """
         self.camera_to_map_transform = transform
-        current_z = transform.transform.translation.z
-        self.camera_to_map_transform.transform.translation.z = max(
-            self.min_height, min(self.max_height, current_z)
-        )
+        self.camera_to_map_transform.transform.translation.z = self.camera_height
 
     def mark_obstacle(self, cell):
         """

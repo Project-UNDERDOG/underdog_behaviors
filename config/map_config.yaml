@@ -1,20 +1,17 @@
 # The size of each cell on the map in meters.
 map_scale: 0.05
 
-# The height of the floor in the map frame in meters.
-floor_level: 0.1
+# The height of the lowest points in the map frame that will be counted, in meters.
+floor_level: 0.2
 
-# The height of the highest point on the robot in meters.
+# The height of the highest points in the map frame that will be counted, in meters.
 head_level: 0.4
 
 # The maximum distance from the camera that valid obstacles can be in meters.
-max_depth: 2.0
+max_depth: 3.0
 
-# The minimum translation.z value camera_to_map_transform can have.
-min_height: 0.2
-
-# The maximum translation.z value camera_to_map_transform can have.
-max_height: 0.4
+# The height of the camera in the map frame.
+camera_height: 0.135
 
 # The fraction of the difference between a cell's value and the value it's updated with
 # that the cell's value changes by when re-marked.
