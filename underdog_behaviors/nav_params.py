@@ -3,7 +3,7 @@
 from math import sqrt
 params = {
     # planning:
-    "robot_radius": 0.1, # the radius of the robot in meters
+    "robot_radius": 0.25, # the radius of the robot in meters
     "wall_prox_weight": 8.0, # extra cost for being within robot_radius of a wall. higher means more conservative path.
     "path_simplification_epsilon": 0.05, # epsilon for the Ramer-Douglas-Peucker algorithm. higher means more simplified path.
     "spline_num_points": 20, # the number of points to generate along each sub-spline. higher means smoother path.

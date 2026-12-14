@@ -4,7 +4,6 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 
 def generate_launch_description():
-    map_file = DeclareLaunchArgument('map_yaml')
     
     lifecycle_nodes = ['map_server']
     use_sim_time = DeclareLaunchArgument('use_sim_time', default_value="false")
@@ -22,7 +21,6 @@ def generate_launch_description():
     
 
     return LaunchDescription([
-        map_file,
         use_sim_time,
         Node(
             package="underdog_behaviors",
@@ -35,12 +33,17 @@ def generate_launch_description():
             output='screen'
         ),
         Node(
-            package='nav2_map_server',
-            executable='map_server',
-            name='map_server',
-            parameters=[{"yaml_filename": LaunchConfiguration('map_yaml')}],
+            package="underdog_behaviors",
+            executable="mapper",
             output='screen'
         ),
+        # Node(
+        #     package='nav2_map_server',
+        #     executable='map_server',
+        #     name='map_server',
+        #     parameters=[{"yaml_filename": LaunchConfiguration('map_yaml')}],
+        #     output='screen'
+        # ),
         Node(package='underdog_behaviors',
                 executable='navigator',
                 name='navigator',

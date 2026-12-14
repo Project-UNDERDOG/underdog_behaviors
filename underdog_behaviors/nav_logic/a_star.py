@@ -77,8 +77,14 @@ def a_star_search(start: Point2dMap, goal: Point2dMap, map: OccupancyGrid, ofiel
     came_from = {}
     g_score = {start_cell: 0.0}
     f_score = {start_cell: np.linalg.norm(np.array(start_cell) - np.array(goal_cell))}
-
+    iteration_count = 0
     while not open_set.empty():
+        iteration_count += 1
+        if iteration_count > 1000 and iteration_count % 1000 == 0:
+            print(f"WARNING: A* has now iterated {iteration_count} times.")
+            print(f"There are {open_set.qsize()} cells on the frontier.")
+            print(f"And we have explored {len(came_from)} cells,")
+            print(f"with a minimum f_score of {min(f_score.values())}")
         heap_top = open_set.get() # priority, cell
         current: CellPos = heap_top[1]
         if current == goal_cell:

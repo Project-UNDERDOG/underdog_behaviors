@@ -31,6 +31,8 @@ class MapperHelper():
         camera_height (float): The height of the camera in the map frame.
         re_mark_fraction (float): The fraction of the difference between a cell's value
             and the value it's updated with that the cell's value changes by when re-marked.
+        pad_buffer (float): The distance from the furthest out marked cells
+            to the edge of the map grid in cells.
     """
     def __init__(self, map_params):
         """
@@ -49,6 +51,7 @@ class MapperHelper():
         self.max_depth = map_params["max_depth"]
         self.camera_height = map_params["camera_height"]
         self.re_mark_fraction = map_params["re_mark_fraction"]
+        self.pad_buffer = int(map_params["pad_buffer"] / self.map_scale)
 
     def update_map(self, points):
         """
@@ -121,14 +124,14 @@ class MapperHelper():
 
             # If it's outside of the map, remember by how much
             # if there hasn't been a point that far out yet.
-            if map_index.j >= map_shape[1]:
-                pad_plus_j = max(map_index.j - map_shape[1] + 1, pad_plus_j)
-            if map_index.i >= map_shape[0]:
-                pad_plus_i = max(map_index.i - map_shape[0] + 1, pad_plus_i)
-            if map_index.j < 0:
-                pad_minus_j = max(-map_index.j, pad_minus_j)
-            if map_index.i < 0:
-                pad_minus_i = max(-map_index.i, pad_minus_i)
+            if map_index.j + self.pad_buffer >= map_shape[1]:
+                pad_plus_j = max(map_index.j + self.pad_buffer - map_shape[1] + 1, pad_plus_j)
+            if map_index.i + self.pad_buffer >= map_shape[0]:
+                pad_plus_i = max(map_index.i + self.pad_buffer - map_shape[0] + 1, pad_plus_i)
+            if map_index.j - self.pad_buffer < 0:
+                pad_minus_j = max(-map_index.j + self.pad_buffer, pad_minus_j)
+            if map_index.i - self.pad_buffer < 0:
+                pad_minus_i = max(-map_index.i + self.pad_buffer, pad_minus_i)
 
         # Pad the map accordingly.
         self.map_grid = np.pad(

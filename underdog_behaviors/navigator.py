@@ -1,3 +1,5 @@
+import time
+
 import tf2_geometry_msgs
 from .angle_helpers import pose_to_tuple, quaternion_from_euler
 from rclpy.duration import Duration as RDuration
@@ -121,15 +123,17 @@ class NavigatorNode(Node):
         store the map for later use in trajectory planning
         """
         self.map = msg
-        self.get_logger().info("Map received")
         if self.planned_trajectory is not None:
             # check if the part of the trajectory we haven't executed yet would collide w/ this map
+            if self.traj_start_time is None:
+                # we haven't started executing the traj
+                return
             elapsed_time = (self.get_clock().now() - self.traj_start_time).nanoseconds / 1e9
             current_traj_point = self.planned_trajectory.traj_toppra(elapsed_time)
             current_traj_point_map = self.planned_trajectory.polar_to_map((current_traj_point[0], current_traj_point[1]))
             closest_idx = self.planned_trajectory.closest_point_index_to(current_traj_point_map)
             remaining_traj_points = self.planned_trajectory.spline_points[closest_idx:]
-            for p in remaining_traj_points:
+            for i, p in enumerate(remaining_traj_points):
                 # check if this point is in a wall
                 map_x = int((p[0] - self.map.info.origin.position.x) / self.map.info.resolution)
                 map_y = int((p[1] - self.map.info.origin.position.y) / self.map.info.resolution)
@@ -138,10 +142,18 @@ class NavigatorNode(Node):
                 map_idx = map_y * self.map.info.width + map_x
                 if self.map.data[map_idx] > 50: # occupancy grid values > 50 are considered occupied
                     self.get_logger().warn("Planned trajectory would collide with new map, stopping robot")
+                    self.get_logger().info(f"Collision occurs at point {i}/{len(remaining_traj_points)} remaining points")
                     self.cmd_vel_pub.publish(Twist()) # stop the robot
                     self.planned_trajectory = None
                     self.pointing_correct_direction = False
                     self.traj_start_time = None
+
+                    # back up for a little bit so we have a little perspective
+                    twist = Twist()
+                    twist.linear.x = -0.1
+                    self.cmd_vel_pub.publish(twist)
+                    time.sleep(1)
+                    self.cmd_vel_pub.publish(Twist())
 
                     # recalculate new trajectory from current position to goal
                     self.get_logger().info("Replanning trajectory...")
@@ -204,6 +216,8 @@ class NavigatorNode(Node):
         except Exception as e:
             self.get_logger().error("...trajectory planning failed :(")
             self.get_logger().error(str(e))
+            self.planned_trajectory = None
+            self.cmd_vel_pub.publish(Twist()) # stop, in case we were moving
             return
         
         self.get_logger().info(f"Planned trajectory lasting {self.planned_trajectory.traj_toppra.duration:.2f} seconds with {len(self.planned_trajectory.spline_points)} points.")
