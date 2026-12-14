@@ -69,7 +69,10 @@ def a_star_search(start: Point2dMap, goal: Point2dMap, map: OccupancyGrid, ofiel
     goal_cell = _point_to_cell_pos(goal, map)
     if _is_cell_occupied(start_cell, map) or _is_cell_occupied(goal_cell, map):
         raise ValueError("Start or goal position is occupied")
-
+    if _get_cell_cost(start_cell, map, ofield, params) == float('inf'):
+        raise ValueError("Start position is too close to obstacles")
+    if _get_cell_cost(goal_cell, map, ofield, params) == float('inf'):
+        raise ValueError("Goal position is too close to obstacles")
     # from wikipedia's A* search page
 
     open_set = PriorityQueue()
@@ -102,6 +105,8 @@ def a_star_search(start: Point2dMap, goal: Point2dMap, map: OccupancyGrid, ofiel
             if _is_cell_occupied(neighbor, map):
                 continue
             neighbor_cost = _get_cell_cost(neighbor, map, ofield, params)
+            if neighbor_cost == float('inf'):
+                continue  # skip neighbors that are too close to obstacles
             neighbor_dist = np.sqrt(2) if abs(neighbor[0] - current[0]) == 1 and abs(neighbor[1] - current[1]) == 1 else 1 # diagonal vs straight
             tentative_g_score = g_score[current] + neighbor_cost + neighbor_dist
             if neighbor not in g_score or tentative_g_score < g_score[neighbor]:
