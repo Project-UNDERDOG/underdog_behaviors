@@ -2,12 +2,14 @@ from typing import List, LiteralString, Tuple
 
 import rclpy
 from rclpy.node import Node
+from rclpy.time import Time
 
 import numpy as np
 
 from std_msgs.msg import Header
 from geometry_msgs.msg import Point, PointStamped
-from zed_msgs.msg import Keypoint3D, ObjectsStamped, Object
+import tf2_geometry_msgs
+from zed_msgs.msg import Keypoint3D, ObjectsStamped, Object, Skeleton3D
 from underdog_interfaces.msg import Gesture
 from tf2_ros.buffer import Buffer
 from tf2_ros.transform_listener import TransformListener
@@ -67,9 +69,10 @@ class ActionRecognitionNode(Node):
             if not detected_object.skeleton_available:
                 continue
             # print("I SEE SKELETONS")
+            skeleton_3d_map = self.transform_skeleton_3d(detected_object.skeleton_3d, message.header, "map")
             if self.at_attention:
                 if detected_object.label_id == self.watching_id:
-                    if self.detect_gesture(detected_object):
+                    if self.detect_gesture(skeleton_3d_map):
                         self.at_attention = False
                         self.watching_id = -1
                     else:
@@ -80,7 +83,7 @@ class ActionRecognitionNode(Node):
                             self.watching_id = -1
                     return
             else:
-                if self.is_attention_gesture(detected_object):
+                if self.is_attention_gesture(skeleton_3d_map):
                     self.at_attention = True
                     self.watching_id = detected_object.label_id
                     time = self.get_clock().now().nanoseconds
@@ -88,10 +91,9 @@ class ActionRecognitionNode(Node):
                     self.get_logger().info(f"At attention on id: {self.watching_id} ({time})")
 
 
-    def is_attention_gesture(self, detected_object: Object):
+    def is_attention_gesture(self, skeleton: Skeleton3D):
         """Returns wether or not a detected object is a skeleton preforming the attention gesture.
           This function will also publish a gesture with the center of the detected object as the center"""
-        skeleton = detected_object.skeleton_3d
         keypoints: List[Keypoint3D] = skeleton.keypoints # pyright: ignore[reportAssignmentType]
         head_point = keypoints[self.keypoint_labels["head_point"]].kp
         left_hand = keypoints[self.keypoint_labels["left_hand"]].kp
@@ -112,7 +114,7 @@ class ActionRecognitionNode(Node):
             target (Tuple): An optional x,y,z representing the target of a gesture (the point being pointed at for instance).
         """
         header = Header(
-            frame_id = "odom",
+            frame_id = "map",
             stamp = self.get_clock().now().to_msg()
         )
         source_p = Point(x = float(source[0]), y=float(source[1]), z=float(source[2]))
@@ -126,7 +128,7 @@ class ActionRecognitionNode(Node):
             self.get_logger().info(f"Target: {target}")
             self.target_publisher.publish(PointStamped(header=header, point=target_p))
 
-    def detect_gesture(self, detected_object: Object):
+    def detect_gesture(self, skeleton: Skeleton3D):
         """This function handles detecting any of the gestures we look for while at attention
         
         Parameters:
@@ -137,7 +139,6 @@ class ActionRecognitionNode(Node):
         """
 
         # Get skeleton keypoints
-        skeleton = detected_object.skeleton_3d
         keypoints: List[Keypoint3D] = skeleton.keypoints # pyright: ignore[reportAssignmentType]
         shoulder = tuple(keypoints[self.keypoint_labels["right_shoulder"]].kp)
         elbow = tuple(keypoints[self.keypoint_labels["right_elbow"]].kp)
@@ -155,8 +156,10 @@ class ActionRecognitionNode(Node):
         
         # print(f"{shoulder=}, {elbow=}, {wrist=}")
 
-        odom_to_map = self.tf_buffer.lookup_transform("map", "odom", rclpy.time.Time()) # type: ignore
-        camera_height = odom_to_map.transform.translation.z
+        zed_odom_to_map = self.tf_buffer.lookup_transform("map", "zed_odom", Time()) # type: ignore
+        camera_height_in_map = zed_odom_to_map.transform.translation.z
+        camera_height_over_ground = 0.135
+        ground_height_in_map = camera_height_in_map - camera_height_over_ground;
         # print(f"{camera_height=}")
 
         colinear_threshold = 0.02
@@ -184,21 +187,37 @@ class ActionRecognitionNode(Node):
         # print(f"{err}")
 
         if err < colinear_threshold:
-            t = (camera_height-centroid[2]) / d[2]
+            t = (ground_height_in_map - centroid[2]) / d[2]
             # print(f"z_val: {centroid[2]+V[0][2]*t}")
-            target_x = float(centroid[0]-d[0]*t)
-            target_y = float(centroid[1]-d[1]*t)
+            target_x = float(centroid[0]+d[0]*t)
+            target_y = float(centroid[1]+d[1]*t)
             # print(f"{target_x=}, {target_y=}")
             if (centroid[0]-target_x)**2+(centroid[1]-target_y)**2 < 10**2:
                 # print(f"{d=}")
-                self.publish_gesture(Gesture.POINTING, chest, (target_x, target_y, -camera_height))
+                self.publish_gesture(Gesture.POINTING, chest, (target_x, target_y, ground_height_in_map))
                 return True
 
         # No gestures recognized
         return False
 
-
-
+    def transform_skeleton_3d(self, skeleton: Skeleton3D, header: Header, target: str):
+        transform = self.tf_buffer.lookup_transform(target, header.frame_id, Time())
+        skeleton_out = Skeleton3D()
+        keypoints_list = []
+        for keypoint in skeleton.keypoints:
+            p = PointStamped()
+            p.point.x = keypoint.kp[0]
+            p.point.y = keypoint.kp[1]
+            p.point.z = keypoint.kp[2]
+            p_map = tf2_geometry_msgs.do_transform_point(p, transform)
+            keypoint_map = Keypoint3D()
+            keypoint_map.kp[0] = p_map.point.x
+            keypoint_map.kp[1] = p_map.point.y
+            keypoint_map.kp[2] = p_map.point.z
+            keypoints_list.append(keypoint_map)
+        skeleton_out.keypoints = keypoints_list
+        return skeleton_out
+            
 def main(args=None):
     rclpy.init(args=args)
     node = ActionRecognitionNode()
