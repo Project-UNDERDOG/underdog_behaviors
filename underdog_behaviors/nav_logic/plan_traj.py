@@ -31,6 +31,21 @@ class Trajectory:
             raise ValueError("Trajectory has no points.")
         return closest_point, min_dist
 
+    def closest_point_index_to(self, point: Point2dMap) -> int:
+        """
+        given a point in map space, find the index of the closest point on the trajectory.
+        """
+        min_dist = float('inf')
+        closest_index = -1
+        for i, p in enumerate(self.spline_points):
+            dist = ((p[0] - point[0])**2 + (p[1] - point[1])**2)**0.5
+            if dist < min_dist:
+                min_dist = dist
+                closest_index = i
+        if closest_index == -1:
+            raise ValueError("Trajectory has no points.")
+        return closest_index
+
     def _wrap_angle(self, angle: float) -> float:
         """
         wrap an angle to [-pi, pi]

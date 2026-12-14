@@ -121,7 +121,33 @@ class NavigatorNode(Node):
         store the map for later use in trajectory planning
         """
         self.map = msg
-        self.get_logger().info("Map received, waiting for goal pose...")
+        self.get_logger().info("Map received")
+        if self.planned_trajectory is not None:
+            # check if the part of the trajectory we haven't executed yet would collide w/ this map
+            elapsed_time = (self.get_clock().now() - self.traj_start_time).nanoseconds / 1e9
+            current_traj_point = self.planned_trajectory.traj_toppra(elapsed_time)
+            current_traj_point_map = self.planned_trajectory.polar_to_map((current_traj_point[0], current_traj_point[1]))
+            closest_idx = self.planned_trajectory.closest_point_index_to(current_traj_point_map)
+            remaining_traj_points = self.planned_trajectory.spline_points[closest_idx:]
+            for p in remaining_traj_points:
+                # check if this point is in a wall
+                map_x = int((p[0] - self.map.info.origin.position.x) / self.map.info.resolution)
+                map_y = int((p[1] - self.map.info.origin.position.y) / self.map.info.resolution)
+                if map_x < 0 or map_x >= self.map.info.width or map_y < 0 or map_y >= self.map.info.height:
+                    continue # out of bounds, ignore
+                map_idx = map_y * self.map.info.width + map_x
+                if self.map.data[map_idx] > 50: # occupancy grid values > 50 are considered occupied
+                    self.get_logger().warn("Planned trajectory would collide with new map, stopping robot")
+                    self.cmd_vel_pub.publish(Twist()) # stop the robot
+                    self.planned_trajectory = None
+                    self.pointing_correct_direction = False
+                    self.traj_start_time = None
+
+                    # recalculate new trajectory from current position to goal
+                    self.get_logger().info("Replanning trajectory...")
+                    self.get_initial_pose()
+                    self.plan_trajectory()
+                    self.get_logger().info("Trajectory replanned.")
 
     def get_initial_pose(self):
         """
@@ -151,10 +177,13 @@ class NavigatorNode(Node):
         store the goal pose given to us by rviz, and plan a trajectory if we already have an initial pose
         """
         self.get_logger().info(f"Received goal pose: {msg.pose}")
-        self.goal_pose = msg.pose
+        if self.planned_trajectory is not None:
+            self.get_logger().warn("Already have an active trajectory, ignoring new goal")
+            return
         if self.map is None:
             self.get_logger().error("No map received yet, cannot plan trajectory")
             return
+        self.goal_pose = msg.pose
         self.get_initial_pose()
         self.get_logger().info("Goal pose received, planning trajectory...")
         self.plan_trajectory()
