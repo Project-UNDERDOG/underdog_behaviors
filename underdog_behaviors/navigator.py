@@ -19,15 +19,7 @@ class NavigatorNode(Node):
     def __init__(self):
         super().__init__("navigator")
 
-        self.get_logger().info("Fetching map...")
-        self.map_client = self.create_client(GetMap, 'map_server/map')
-        while not self.map_client.wait_for_service(timeout_sec=1.0):
-            self.get_logger().info("Waiting for map server to become available...")
-        self.get_logger().info("Map server available, requesting map...")
-        future = self.map_client.call_async(GetMap.Request()) # the synchronous call doesn't work for some reason
-        rclpy.spin_until_future_complete(self, future)
-        response: GetMap_Response = future.result() # pyright: ignore[reportAssignmentType]
-        self.map: OccupancyGrid = response.map
+        self.map: OccupancyGrid = None
 
         self.initial_pose: Pose | None = None
         self.goal_pose: Pose | None = None
@@ -35,7 +27,7 @@ class NavigatorNode(Node):
         # these poses come from the rviz tools
         # self.initial_pose_sub = self.create_subscription(PoseWithCovarianceStamped, 'initialpose', self.set_initial_pose, 10)
         self.goal_pose_sub = self.create_subscription(PoseStamped, 'goal_pose', self.set_goal_pose, 10)
-
+        self.map_sub = self.create_subscription(OccupancyGrid, 'map', self.map_callback, 10)
         # for broadcasting the map->odom transform
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
@@ -124,23 +116,34 @@ class NavigatorNode(Node):
     #         self.get_logger().info("Initial and goal poses received, planning trajectory...")
     #         self.plan_trajectory()
 
+    def map_callback(self, msg: OccupancyGrid):
+        """
+        store the map for later use in trajectory planning
+        """
+        self.map = msg
+        self.get_logger().info("Map received, waiting for goal pose...")
+
     def get_initial_pose(self):
         """
         get our position from tf, in the map frame
         """
-        current_map = None
+        current_map_tf = None
         try:
-            current_map = self.tf_buffer.lookup_transform("map", "base_link", RTime(), timeout=RDuration(seconds=0))
+            current_map_tf = self.tf_buffer.lookup_transform("map", "base_link", RTime(), timeout=RDuration(seconds=0))
         except Exception as e:
             # there's no odom yet, assume it's at the origin
             self.get_logger().warn(f"Could not get current map transform: {e}, assuming we're at the origin")
 
-        self.initial_pose = Pose()
-        self.initial_pose.position.x = current_map.transform.translation.x
-        self.initial_pose.position.y = current_map.transform.translation.y
-        self.initial_pose.position.z = current_map.transform.translation.z
+        if current_map_tf is None:
+            self.get_logger().error("Could not get initial pose, aborting...")
+            return
 
-        self.initial_pose.orientation = current_map.transform.rotation
+        self.initial_pose = Pose()
+        self.initial_pose.position.x = current_map_tf.transform.translation.x
+        self.initial_pose.position.y = current_map_tf.transform.translation.y
+        self.initial_pose.position.z = current_map_tf.transform.translation.z
+
+        self.initial_pose.orientation = current_map_tf.transform.rotation
         self.get_logger().info(f"Got initial pose {self.initial_pose}")
 
     def set_goal_pose(self, msg: PoseStamped):
@@ -149,8 +152,11 @@ class NavigatorNode(Node):
         """
         self.get_logger().info(f"Received goal pose: {msg.pose}")
         self.goal_pose = msg.pose
+        if self.map is None:
+            self.get_logger().error("No map received yet, cannot plan trajectory")
+            return
         self.get_initial_pose()
-        self.get_logger().info("Initial and goal poses received, planning trajectory...")
+        self.get_logger().info("Goal pose received, planning trajectory...")
         self.plan_trajectory()
 
     def plan_trajectory(self):
