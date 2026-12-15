@@ -21,3 +21,6 @@ plots/
 
 # cuda shims
 .cuda-driver-shims/*
+
+# bag that is too big
+bags/integration_demo
