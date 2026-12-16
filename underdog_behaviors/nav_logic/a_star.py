@@ -1,4 +1,6 @@
-from turtle import distance
+"""
+A* algorithm for pathfinding on an occupancy grid.
+"""
 
 from .types import Point2dMap, CellPos
 from ..occupancy_field import OccupancyField

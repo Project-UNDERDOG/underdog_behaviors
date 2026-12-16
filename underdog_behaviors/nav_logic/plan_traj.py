@@ -1,9 +1,13 @@
+"""
+Plan a smooth trajectory from a start point to a goal point, avoiding obstacles on a map.
+"""
+
 from dataclasses import dataclass
 from nav_msgs.msg import OccupancyGrid
 import numpy as np
 from toppra.interpolator import AbstractGeometricPath
 
-from .types import Point2dMap, Point2dPolar, CmdVel
+from .types import Point2dMap, Point2dPolar
 from .a_star import a_star_search
 from .splines import simplify_path, generate_catmull_rom_spline
 from .retiming import spline_to_polar, retime_spline
@@ -11,6 +15,9 @@ from ..occupancy_field import OccupancyField
 
 @dataclass
 class Trajectory:
+    """
+    Class for holding the data of a planned trajectory, including a few helper functions
+    """
     traj_toppra: AbstractGeometricPath # toppra trajectory, with time scaling
     spline_points: list[Point2dMap] # trajectory in cartesian coordinates, unscaled
     polar_points: list[Point2dPolar] # trajectory in polar coordinates, unscaled

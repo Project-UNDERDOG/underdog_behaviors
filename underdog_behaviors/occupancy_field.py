@@ -2,7 +2,8 @@
 Adapted from the robot localization project
 An implementation of an occupancy field that calculates the distance
 to the closest obstacle for any point on the map. Modified from stock OccupancyField
-to also support returning values some distance outside of the map. """
+to also support returning values some distance outside of the map.
+"""
 
 import numpy as np
 from sklearn.neighbors import NearestNeighbors

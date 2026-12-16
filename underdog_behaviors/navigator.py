@@ -1,20 +1,25 @@
-import time
+"""
+ROS node for the navigation subsystem. Takes in a target pose
+from the gesture recognizer and a map from the mapper, plus
+Neato odom, and provides cmd_vel.
 
+Adapted from our maze_solver node from the machine vision project.
+"""
+
+import time
 import tf2_geometry_msgs
-from .angle_helpers import pose_to_tuple, quaternion_from_euler
+from .angle_helpers import pose_to_tuple
 from rclpy.duration import Duration as RDuration
 from rclpy.time import Time as RTime
 import numpy as np
 import rclpy
 from rclpy.node import Node
-from geometry_msgs.msg import Pose, PoseWithCovarianceStamped, Twist, Quaternion, PointStamped, PoseStamped
-from nav_msgs.srv import GetMap, GetMap_Response
+from geometry_msgs.msg import Pose, Twist, Quaternion, PointStamped, PoseStamped
 from nav_msgs.msg import OccupancyGrid, Path, Odometry
 from .nav_logic import plan_trajectory, follow_trajectory
 from .nav_logic.plan_traj import Trajectory
-from .nav_params import params
-from std_msgs.msg import Header
-from tf2_ros import TransformBroadcaster, Buffer, TransformListener, TransformStamped
+from .nav_logic.nav_params import params
+from tf2_ros import TransformBroadcaster, Buffer, TransformListener
 
 
 class NavigatorNode(Node):
@@ -26,22 +31,17 @@ class NavigatorNode(Node):
         self.initial_pose: Pose | None = None
         self.goal_pose: Pose | None = None
 
-        # these poses come from the rviz tools
-        # self.initial_pose_sub = self.create_subscription(PoseWithCovarianceStamped, 'initialpose', self.set_initial_pose, 10)
+        # setup subscriptions
         self.goal_pose_sub = self.create_subscription(PoseStamped, 'goal_pose', self.set_goal_pose, 10)
         self.map_sub = self.create_subscription(OccupancyGrid, 'map', self.map_callback, 10)
-        # for broadcasting the map->odom transform
+
         self.tf_buffer = Buffer()
         self.tf_listener = TransformListener(self.tf_buffer, self)
-        self.tf_broadcaster = TransformBroadcaster(self)
-        # self.tf_timer = self.create_timer(0.1, self.broadcast_tf)
-        self.tf = None
-        self.get_logger().info("Map fetched, waiting for goal pose...")
 
-        # setup for later
         self.cmd_vel_pub = self.create_publisher(Twist, 'cmd_vel', 10)
         self.odom_sub = self.create_subscription(Odometry, 'odom', self.odom_callback, 10)
 
+        # state variables
         self.planned_trajectory: Trajectory | None = None
         self.pointing_correct_direction = False
         self.traj_start_time = None
@@ -56,67 +56,6 @@ class NavigatorNode(Node):
         self.declare_parameter("target_dist_forward", 0.2)
         self.declare_parameter("linear_kp", 0.5)
         self.declare_parameter("angular_kp", 1)
-
-    # def broadcast_tf(self):
-    #     """
-    #     just constantly broadcast the map->odom transform so that rviz knows about it
-    #     """
-    #     if self.tf is not None:
-    #         self.tf.header.stamp = (self.get_clock().now()).to_msg()
-    #         self.tf_broadcaster.sendTransform(self.tf)
-
-    # def set_initial_pose(self, msg: PoseWithCovarianceStamped):
-    #     """
-    #     given an initial pose, set the map->odom transform appropriately
-    #     also plan a trajectory if we already have a goal pose
-    #     """
-    #     self.get_logger().info(f"Received initial pose: {msg.pose.pose}")
-    #     self.initial_pose = msg.pose.pose
-
-    #     # broadcast a new tf for map->odom
-    #     current_odom = None
-    #     try:
-    #         current_odom = self.tf_buffer.lookup_transform("", "base_link", RTime(), timeout=RDuration(seconds=1))
-    #     except Exception as e:
-    #         # there's no odom yet, assume it's at the origin
-    #         self.get_logger().warn(f"Could not get current odom transform: {e}, assuming odom is at the origin")
-    #     if current_odom is not None:
-    #         # we want to set the map->odom origin transform such that the initial pose is at the current odom
-    #         x_init, y_init, theta_init = pose_to_tuple(self.initial_pose)
-    #         x_odom, y_odom, theta_odom = pose_to_tuple(current_odom.transform)
-    #         init_matrix_map = np.array([[np.cos(theta_init), -np.sin(theta_init), x_init],
-    #                                     [np.sin(theta_init), np.cos(theta_init), y_init],
-    #                                     [0, 0, 1]])
-    #         odom_matrix_odom = np.array([[np.cos(theta_odom), -np.sin(theta_odom), x_odom],
-    #                                      [np.sin(theta_odom), np.cos(theta_odom), y_odom],
-    #                                      [0, 0, 1]])
-    #         map_to_odom_matrix = init_matrix_map @ np.linalg.inv(odom_matrix_odom)
-    #         x_map_to_odom, y_map_to_odom = map_to_odom_matrix[0, 2], map_to_odom_matrix[1, 2]
-    #         theta_map_to_odom = np.arctan2(map_to_odom_matrix[1, 0], map_to_odom_matrix[0, 0])
-    #         transform = TransformStamped()
-    #         transform.header.stamp = self.get_clock().now().to_msg()
-    #         transform.header.frame_id = "map"
-    #         transform.child_frame_id = "odom"
-    #         transform.transform.translation.x = x_map_to_odom
-    #         transform.transform.translation.y = y_map_to_odom
-    #         transform.transform.translation.z = 0.0
-    #         q = quaternion_from_euler(0, 0, theta_map_to_odom)
-    #         transform.transform.rotation = Quaternion(x=q[0], y=q[1], z=q[2], w=q[3])
-    #     else:
-    #         # assume odom is at the origin, so map->odom is just the initial pose
-    #         transform = TransformStamped()
-    #         transform.header.stamp = self.get_clock().now().to_msg()
-    #         transform.header.frame_id = "map"
-    #         transform.child_frame_id = "odom"
-    #         transform.transform.translation.x = self.initial_pose.position.x
-    #         transform.transform.translation.y = self.initial_pose.position.y
-    #         transform.transform.translation.z = self.initial_pose.position.z
-    #         transform.transform.rotation = self.initial_pose.orientation
-    #     self.tf = transform
-
-    #     if self.goal_pose is not None:
-    #         self.get_logger().info("Initial and goal poses received, planning trajectory...")
-    #         self.plan_trajectory()
 
     def map_callback(self, msg: OccupancyGrid):
         """
@@ -186,7 +125,7 @@ class NavigatorNode(Node):
 
     def set_goal_pose(self, msg: PoseStamped):
         """
-        store the goal pose given to us by rviz, and plan a trajectory if we already have an initial pose
+        store the goal pose given to us by rviz, and plan a trajectory if we have a map
         """
         self.get_logger().info(f"Received goal pose: {msg.pose}")
         if self.planned_trajectory is not None:
@@ -244,18 +183,9 @@ class NavigatorNode(Node):
             return # no trajectory to follow yet
 
         transform = self.tf_buffer.lookup_transform("map", "odom", RTime())
-        pose_map =tf2_geometry_msgs.do_transform_pose(transform=transform, pose=msg.pose.pose)
+        pose_map = tf2_geometry_msgs.do_transform_pose(transform=transform, pose=msg.pose.pose)
 
-        # convert odom message from odom frame to map frame
-        # odom_pose_stamped = PoseStamped()
-        # header = Header()
-        # header.frame_id = msg.header.frame_id
-        # header.stamp = (RTime.from_msg(msg.header.stamp) - RDuration(seconds=1)).to_msg()
-        # odom_pose_stamped.header = header
-        # odom_pose_stamped.pose = msg.pose.pose
-        # pose_map = self.tf_buffer.transform(odom_pose_stamped, "map")
-        x_map_frame, y_map_frame, theta_map_frame = pose_to_tuple(pose_map) # pyright: ignore[reportAttributeAccessIssue, reportArgumentType]
-        current_posture = (x_map_frame, y_map_frame, theta_map_frame)
+        current_posture = pose_to_tuple(pose_map) # pyright: ignore[reportAttributeAccessIssue, reportArgumentType]
 
         if not self.pointing_correct_direction:
             # first, turn to face the direction of the trajectory

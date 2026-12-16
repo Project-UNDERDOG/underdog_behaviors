@@ -1,6 +1,5 @@
-# params defined here for nav_logic.follow_trajectory and nav_logic.plan_trajectory
-# this is temporary, ros params will happen at some point
-from math import sqrt
+# params are defined here for the navigation system
+from math import sqrt # bonus of using python for this is that we can do math in param defs
 params = {
     # planning:
     "robot_radius": 0.25, # the radius of the robot in meters

@@ -1,3 +1,8 @@
+"""
+Some helper functions for poses, (x, y, theta) tuples, and angles.
+Adapted from our machine vision project, which was in turn adapted from the particle filter assignment.
+"""
+
 import numpy as np
 from geometry_msgs.msg import Pose, Point, Quaternion, Transform
 

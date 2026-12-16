@@ -1,6 +1,9 @@
+"""
+Follow a Trajectory with a Kanayama controller
+"""
+
 from .plan_traj import Trajectory
 from .types import Posture, CmdVel
-from rclpy.time import Time
 import numpy as np
 
 def follow_trajectory(traj: Trajectory, current_posture: Posture, elapsed_time: float, params: dict) -> CmdVel:
