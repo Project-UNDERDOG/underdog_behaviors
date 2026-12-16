@@ -1,20 +1,26 @@
 Panels:
   - Class: rviz_common/Displays
-    Help Height: 138
+    Help Height: 87
     Name: Displays
     Property Tree Widget:
       Expanded:
         - /Video1
-        - /Depth1
-        - /Depth1/PointCloud21
         - /Depth1/Disparity Map [NORM]1
+        - /Localization1
+        - /Localization1/TF1/Frames1
         - /Localization1/TF1/Tree1
-        - /ZED Mapping1
+        - /Body Tracking1/Bodies1
         - /ZED Mapping1/Planes1/Namespaces1
         - /PointStamped1
         - /PointStamped2
+        - /Map1
+        - /Path1
+        - /Path2
+        - /Pose1
+        - /PointStamped3
+        - /Odometry1
       Splitter Ratio: 0.6144927740097046
-    Tree Height: 1858
+    Tree Height: 705
   - Class: rviz_common/Selection
     Name: Selection
   - Class: rviz_common/Tool Properties
@@ -103,7 +109,7 @@ Visualization Manager:
     - Class: rviz_common/Group
       Displays:
         - Class: rviz_default_plugins/Image
-          Enabled: true
+          Enabled: false
           Max Value: 1
           Median window: 5
           Min Value: 0
@@ -115,7 +121,7 @@ Visualization Manager:
             History Policy: Keep Last
             Reliability Policy: Reliable
             Value: /zed/zed_node/rgb/color/rect/image
-          Value: true
+          Value: false
         - Class: rviz_default_plugins/Image
           Enabled: false
           Max Value: 1
@@ -234,22 +240,50 @@ Visualization Manager:
           Frame Timeout: 15
           Frames:
             All Enabled: false
+            base_footprint:
+              Value: false
+            base_laser_link:
+              Value: false
+            base_link:
+              Value: false
+            camera_link:
+              Value: false
+            caster_back_left_link:
+              Value: false
+            caster_back_right_link:
+              Value: false
+            caster_front_left_link:
+              Value: false
+            caster_front_right_link:
+              Value: false
+            cliff_sensor_left_link:
+              Value: false
+            cliff_sensor_right_link:
+              Value: false
+            imu_link:
+              Value: false
             map:
               Value: true
             odom:
               Value: true
+            wheel_left_link:
+              Value: false
+            wheel_right_link:
+              Value: false
             zed_camera_center:
-              Value: true
+              Value: false
             zed_camera_link:
               Value: true
             zed_left_camera_frame:
-              Value: true
+              Value: false
             zed_left_camera_frame_optical:
+              Value: false
+            zed_odom:
               Value: true
             zed_right_camera_frame:
-              Value: true
+              Value: false
             zed_right_camera_frame_optical:
-              Value: true
+              Value: false
           Marker Scale: 0.5
           Name: TF
           Show Arrows: true
@@ -258,6 +292,31 @@ Visualization Manager:
           Tree:
             map:
               odom:
+                base_footprint:
+                  base_link:
+                    base_laser_link:
+                      {}
+                    camera_link:
+                      {}
+                    caster_back_left_link:
+                      {}
+                    caster_back_right_link:
+                      {}
+                    caster_front_left_link:
+                      {}
+                    caster_front_right_link:
+                      {}
+                    cliff_sensor_left_link:
+                      {}
+                    cliff_sensor_right_link:
+                      {}
+                    imu_link:
+                      {}
+                  wheel_left_link:
+                    {}
+                  wheel_right_link:
+                    {}
+              zed_odom:
                 zed_camera_link:
                   zed_camera_center:
                     zed_left_camera_frame:
@@ -471,15 +530,15 @@ Visualization Manager:
           Use Fixed Frame: true
           Use rainbow: true
           Value: true
-      Enabled: false
+      Enabled: true
       Name: ZED Mapping
     - Alpha: 1
       Class: rviz_default_plugins/PointStamped
-      Color: 6; 204; 12
+      Color: 31; 204; 0
       Enabled: true
       History Length: 1
       Name: PointStamped
-      Radius: 0.20000000298023224
+      Radius: 0.10000000149011612
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -490,11 +549,11 @@ Visualization Manager:
       Value: true
     - Alpha: 1
       Class: rviz_default_plugins/PointStamped
-      Color: 204; 0; 3
+      Color: 255; 51; 255
       Enabled: true
       History Length: 1
       Name: PointStamped
-      Radius: 0.20000000298023224
+      Radius: 0.05999999865889549
       Topic:
         Depth: 5
         Durability Policy: Volatile
@@ -502,6 +561,159 @@ Visualization Manager:
         History Policy: Keep Last
         Reliability Policy: Reliable
         Value: /debug/target
+      Value: true
+    - Alpha: 0.699999988079071
+      Binary representation: false
+      Binary threshold: 100
+      Class: rviz_default_plugins/Map
+      Color Scheme: map
+      Draw Behind: false
+      Enabled: true
+      Name: Map
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /map
+      Update Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /map_updates
+      Use Timestamp: false
+      Value: true
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 25; 255; 0
+      Enabled: true
+      Head Diameter: 0.30000001192092896
+      Head Length: 0.20000000298023224
+      Length: 0.30000001192092896
+      Line Style: Billboards
+      Line Width: 0.029999999329447746
+      Name: Path
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Pose Color: 255; 85; 255
+      Pose Style: None
+      Radius: 0.029999999329447746
+      Shaft Diameter: 0.10000000149011612
+      Shaft Length: 0.10000000149011612
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /planned_path
+      Value: true
+    - Alpha: 1
+      Buffer Length: 1
+      Class: rviz_default_plugins/Path
+      Color: 170; 0; 0
+      Enabled: true
+      Head Diameter: 0.30000001192092896
+      Head Length: 0.20000000298023224
+      Length: 0.30000001192092896
+      Line Style: Billboards
+      Line Width: 0.029999999329447746
+      Name: Path
+      Offset:
+        X: 0
+        Y: 0
+        Z: 0
+      Pose Color: 255; 85; 255
+      Pose Style: None
+      Radius: 0.029999999329447746
+      Shaft Diameter: 0.10000000149011612
+      Shaft Length: 0.10000000149011612
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /executed_path
+      Value: true
+    - Alpha: 1
+      Axes Length: 1
+      Axes Radius: 0.10000000149011612
+      Class: rviz_default_plugins/Pose
+      Color: 85; 85; 255
+      Enabled: true
+      Head Length: 0.05000000074505806
+      Head Radius: 0.03999999910593033
+      Name: Pose
+      Shaft Length: 0.20000000298023224
+      Shaft Radius: 0.05000000074505806
+      Shape: Arrow
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /zed/zed_node/pose
+      Value: true
+    - Alpha: 1
+      Class: rviz_default_plugins/PointStamped
+      Color: 255; 255; 0
+      Enabled: true
+      History Length: 1
+      Name: PointStamped
+      Radius: 0.05000000074505806
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /closest_point
+      Value: true
+    - Angle Tolerance: 0.10000000149011612
+      Class: rviz_default_plugins/Odometry
+      Covariance:
+        Orientation:
+          Alpha: 0.5
+          Color: 255; 255; 127
+          Color Style: Unique
+          Frame: Local
+          Offset: 1
+          Scale: 1
+          Value: true
+        Position:
+          Alpha: 0.30000001192092896
+          Color: 204; 51; 204
+          Scale: 1
+          Value: true
+        Value: false
+      Enabled: true
+      Keep: 1
+      Name: Odometry
+      Position Tolerance: 0.10000000149011612
+      Shape:
+        Alpha: 1
+        Axes Length: 1
+        Axes Radius: 0.10000000149011612
+        Color: 255; 25; 0
+        Head Length: 0.07000000029802322
+        Head Radius: 0.029999999329447746
+        Shaft Length: 0.10000000149011612
+        Shaft Radius: 0.05000000074505806
+        Value: Arrow
+      Topic:
+        Depth: 5
+        Durability Policy: Volatile
+        Filter size: 10
+        History Policy: Keep Last
+        Reliability Policy: Reliable
+        Value: /odom
       Value: true
   Enabled: true
   Global Options:
@@ -549,25 +761,25 @@ Visualization Manager:
   Views:
     Current:
       Class: rviz_default_plugins/Orbit
-      Distance: 5.271631240844727
+      Distance: 8.052328109741211
       Enable Stereo Rendering:
         Stereo Eye Separation: 0.05999999865889549
         Stereo Focal Distance: 1
         Swap Stereo Eyes: false
         Value: false
       Focal Point:
-        X: -0.06620306521654129
-        Y: 1.4917880296707153
-        Z: 0.5157018303871155
-      Focal Shape Fixed Size: false
+        X: 0.5005432367324829
+        Y: -0.9243589043617249
+        Z: -0.24636533856391907
+      Focal Shape Fixed Size: true
       Focal Shape Size: 0.05000000074505806
       Invert Z Axis: false
       Name: Current View
       Near Clip Distance: 0.009999999776482582
-      Pitch: 1.5697963237762451
+      Pitch: 0.42979729175567627
       Target Frame: map
       Value: Orbit (rviz_default_plugins)
-      Yaw: 4.665404796600342
+      Yaw: 2.9010112285614014
     Saved:
       - Angle: 0
         Class: rviz_default_plugins/TopDownOrtho
@@ -595,10 +807,10 @@ Window Geometry:
     collapsed: false
   Displays:
     collapsed: false
-  Height: 2262
+  Height: 943
   Hide Left Dock: false
   Hide Right Dock: false
-  QMainWindow State: 000000ff00000000fd0000000400000000000001c50000083afc0200000011fb0000001200530065006c0065006300740069006f006e00000001e10000009b000000b000fffffffb0000001e0054006f006f006c002000500072006f007000650072007400690065007302000001ed000001df00000185000000a3fb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afb000000100044006900730070006c006100790073010000006e0000083a0000018200fffffffb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261fb0000001400460072006f006e007400200056006900650077000000024f000000cf0000000000000000fb00000012004200610063006b0020005600690065007700000002e70000010d0000000000000000fb00000018004e0061007600690067006100740069006f006e002000320000000150000001500000000000000000fb0000000e0056006900640065006f0020003000000002b8000001210000000000000000fb0000000c00430061006d006500720061010000027e0000015b0000000000000000fb0000001c0047007200610079002000520065006300740069006600690065006401000003a5000000170000000000000000fb000000100047007200610079002000520061007701000003c2000000170000000000000000fb000000280044006900730070006100720069007400790020004d006100700020005b004e004f0052004d005d00000007e2000000c60000002600fffffffb000000160044006500700074006800200049006d00610067006500000007bc000000ec0000002600ffffff00000001000001c50000083afc020000000bfb00000020004400650070007400680020004d006100700020005b004e004f0052004d005d000000006e0000083a0000002600fffffffb0000001c0043006f006e0066006900640065006e006300650020004d006100700000000808000000a00000002600fffffffb00000006005200470042010000006e0000083a0000002600fffffffb0000000c00530074006500720065006f00000007e7000000c10000002600fffffffb0000001c0045006c00650076006100740069006f006e00200056006900650077000000003f000000cc0000000000000000fb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000041000000780000000000000000fb0000001c004f00630063007500700061006e006300790020005600690065007700000001110000010f0000000000000000fc0000003f000003b50000000000fffffffa000000000100000002fb000000120041005200200056006900650077002000310000000000ffffffff0000000000000000fb0000000a0056006900650077007300000005f30000018d0000014000fffffffb0000001200530065006c0065006300740069006f006e010000025a000000b20000000000000000fb000000120043006f006c006f0072002000520061007701000003a5000000170000000000000000fb0000001e0043006f006c006f0072002000520065006300740069006600690065006401000003c20000001700000000000000000000000200000490000000a9fc0100000001fb0000000a00560069006500770073030000004e00000080000002e10000019700000003000004420000003efc0100000002fb0000000800540069006d00650100000000000004420000000000000000fb0000000800540069006d0065010000000000000450000000000000000000000ad80000083a00000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
+  QMainWindow State: 000000ff00000000fd00000004000000000000015b00000355fc0200000011fb0000001200530065006c0065006300740069006f006e00000001e10000009b0000005c00fffffffb0000001e0054006f006f006c002000500072006f007000650072007400690065007302000001ed000001df00000185000000a3fb000000120056006900650077007300200054006f006f02000001df000002110000018500000122fb000000200054006f006f006c002000500072006f0070006500720074006900650073003203000002880000011d000002210000017afb000000100044006900730070006c006100790073010000003d00000355000000c900fffffffb0000002000730065006c0065006300740069006f006e00200062007500660066006500720200000138000000aa0000023a00000294fb00000014005700690064006500530074006500720065006f02000000e6000000d2000003ee0000030bfb0000000c004b0069006e0065006300740200000186000001060000030c00000261fb0000001400460072006f006e007400200056006900650077000000024f000000cf0000000000000000fb00000012004200610063006b0020005600690065007700000002e70000010d0000000000000000fb00000018004e0061007600690067006100740069006f006e002000320000000150000001500000000000000000fb0000000e0056006900640065006f0020003000000002b8000001210000000000000000fb0000000c00430061006d006500720061010000027e0000015b0000000000000000fb0000001c0047007200610079002000520065006300740069006600690065006401000003a5000000170000000000000000fb000000100047007200610079002000520061007701000003c2000000170000000000000000fb000000280044006900730070006100720069007400790020004d006100700020005b004e004f0052004d005d0000000246000000dc0000001600fffffffb000000160044006500700074006800200049006d00610067006500000002e80000010c0000001600ffffff00000001000001c500000355fc020000000bfb00000020004400650070007400680020004d006100700020005b004e004f0052004d005d000000003d000001a20000001600fffffffb0000001c0043006f006e0066006900640065006e006300650020004d0061007000000001a3000000ae0000001600fffffffb00000006005200470042000000003d000003550000001600fffffffb0000000c00530074006500720065006f0000000303000000d60000001600fffffffb0000001c0045006c00650076006100740069006f006e00200056006900650077000000003f000000cc0000000000000000fb0000001e0054006f006f006c002000500072006f00700065007200740069006500730100000041000000780000000000000000fb0000001c004f00630063007500700061006e006300790020005600690065007700000001110000010f0000000000000000fc0000003f000003b50000000000fffffffa000000000100000002fb000000120041005200200056006900650077002000310000000000ffffffff0000000000000000fb0000000a0056006900650077007300000005f30000018d0000010000fffffffb0000001200530065006c0065006300740069006f006e010000025a000000b20000000000000000fb000000120043006f006c006f0072002000520061007701000003a5000000170000000000000000fb0000001e0043006f006c006f0072002000520065006300740069006600690065006401000003c20000001700000000000000000000000200000490000000a9fc0100000001fb0000000a00560069006500770073030000004e00000080000002e10000019700000003000004420000003efc0100000002fb0000000800540069006d00650100000000000004420000000000000000fb0000000800540069006d00650100000000000004500000000000000000000005dc0000035500000004000000040000000800000008fc0000000100000002000000010000000a0054006f006f006c00730100000000ffffffff0000000000000000
   RGB:
     collapsed: false
   Selection:
@@ -609,6 +821,6 @@ Window Geometry:
     collapsed: false
   Views:
     collapsed: false
-  Width: 3706
-  X: 134
-  Y: 64
+  Width: 1853
+  X: 67
+  Y: 32
